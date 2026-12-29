@@ -16,6 +16,9 @@ const pieces = [];
 let mouseX = 0;
 let mouseY = 0;
 
+let shockTime = -2000;
+
+
 canvas.addEventListener("mousemove", function(event){
     mouseX = event.offsetX;
     mouseY = event.offsetY;
@@ -134,14 +137,17 @@ function drawSnowman(head){
     ctx.save();
     ctx.lineCap = "round";
 
+    const isShocked = performance.now() - shockTime < 1500;
+    const eyeSize = isShocked ? r * 0.16 : r * 0.1; // 놀라면 눈이 커짐
+
     // 마우스 쪽으로 눈동자를 옮길 거리
     const lookX = Math.max(-1, Math.min(1, (mouseX - x) / 150)) * r * 0.1;
     const lookY = Math.max(-1, Math.min(1, (mouseY - y) / 150)) * r * 0.1;
 
     // 눈과 단추
     ctx.fillStyle = "#2b2b2b";
-    drawCircle(x - r * 0.35 + lookX, y - r * 0.15 + lookY, r * 0.1);
-    drawCircle(x + r * 0.35 + lookX, y - r * 0.15 + lookY, r * 0.1);
+    drawCircle(x - r * 0.35 + lookX, y - r * 0.15 + lookY, eyeSize);
+    drawCircle(x + r * 0.35 + lookX, y - r * 0.15 + lookY, eyeSize);
     drawCircle(body.x, body.y - br * 0.2, br * 0.08);
     drawCircle(body.x, body.y + br * 0.2, br * 0.08);
 
@@ -157,7 +163,11 @@ function drawSnowman(head){
     ctx.strokeStyle = "#2b2b2b";
     ctx.lineWidth = r * 0.07;
     ctx.beginPath();
-    ctx.arc(x, y + r * 0.2, r * 0.3, Math.PI * 0.2, Math.PI * 0.8);
+        if(isShocked){
+        ctx.arc(x, y + r * 0.4, r * 0.12, 0, Math.PI * 2); // 동그란 입
+    }else{
+        ctx.arc(x, y + r * 0.2, r * 0.3, Math.PI * 0.2, Math.PI * 0.8); // 웃는 입
+    }
     ctx.stroke();
 
     // 팔
@@ -401,6 +411,7 @@ function breakAll(ball, hit){
         breakOne(part, side);  // 눈사람은 앞으로 튀기
     }
     held = null;
+    shockTime = performance.now();
 }
 
 function updatePieces(){
