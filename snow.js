@@ -13,6 +13,14 @@ let lastX = 0;
 let lastTime = 0;
 const pieces = [];
 
+let mouseX = 0;
+let mouseY = 0;
+
+canvas.addEventListener("mousemove", function(event){
+    mouseX = event.offsetX;
+    mouseY = event.offsetY;
+});
+
 // 눈송이 100개 생성
 const flakes = [];
 for(let i = 0; i < 100; i++){
@@ -126,10 +134,14 @@ function drawSnowman(head){
     ctx.save();
     ctx.lineCap = "round";
 
+    // 마우스 쪽으로 눈동자를 옮길 거리
+    const lookX = Math.max(-1, Math.min(1, (mouseX - x) / 150)) * r * 0.1;
+    const lookY = Math.max(-1, Math.min(1, (mouseY - y) / 150)) * r * 0.1;
+
     // 눈과 단추
     ctx.fillStyle = "#2b2b2b";
-    drawCircle(x - r * 0.35, y - r * 0.15, r * 0.1);
-    drawCircle(x + r * 0.35, y - r * 0.15, r * 0.1);
+    drawCircle(x - r * 0.35 + lookX, y - r * 0.15 + lookY, r * 0.1);
+    drawCircle(x + r * 0.35 + lookX, y - r * 0.15 + lookY, r * 0.1);
     drawCircle(body.x, body.y - br * 0.2, br * 0.08);
     drawCircle(body.x, body.y + br * 0.2, br * 0.08);
 
@@ -178,11 +190,35 @@ function drawDecorations(head){
     const r = head.radius;
 
     ctx.save();
+    
+    // 7단: 트리로 변신
+    if(count >= 7){
+        const parts = getStack(head).reverse(); // 아래에서 위 순서로
+        ctx.lineJoin = "round";                 // 모서리 둥글게
+
+        for(let i = 0; i < parts.length - 1; i++){ // 머리는 빼고
+            const part = parts[i];
+            const pr = part.radius;
+            const green = i % 2 === 0 ? "#2f7d4f" : "#3a9160";
+
+            ctx.fillStyle = green;
+            ctx.strokeStyle = green;
+            ctx.lineWidth = pr * 0.3;
+            ctx.beginPath();
+            ctx.moveTo(part.x, part.y - pr * 1.8);
+            ctx.lineTo(part.x - pr * 1.9, part.y + pr * 0.9);
+            ctx.lineTo(part.x + pr * 1.9, part.y + pr * 0.9);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        }
+        drawBall(head); // 트리에 가려진 머리 다시 그리기
+    }
 
     // 아래쪽 눈덩이들의 단추
     ctx.fillStyle = "#2b2b2b";
     let ball = head.below.below;
-    while(ball){
+    while(ball && count < 7){
         drawCircle(ball.x, ball.y - ball.radius * 0.2, ball.radius * 0.08);
         drawCircle(ball.x, ball.y + ball.radius * 0.2, ball.radius * 0.08);
         ball = ball.below;
@@ -229,6 +265,21 @@ function drawDecorations(head){
         }
     }
 
+    // 10단: 반짝이는 별
+    if(count >= 10){
+        const starY = y - r * 2.05; // 모자 바로 위
+        const twinkle = 1 + Math.sin(performance.now() / 300) * 0.1; // 0.9 ~ 1.1
+
+        ctx.fillStyle = "#ffd93d";
+        ctx.beginPath();
+        for(let i = 0; i < 10; i++){
+            const angle = -Math.PI / 2 + i * Math.PI / 5;          // 36도씩 돌기
+            const size = (i % 2 === 0 ? 0.55 : 0.25) * r * twinkle; // 바깥, 안쪽 번갈아
+            ctx.lineTo(x + Math.cos(angle) * size, starY + Math.sin(angle) * size);
+        }
+        ctx.fill();
+    }
+
     ctx.restore();
 }
 
@@ -260,8 +311,8 @@ function draw(){
     // 두 번째: 표정과 꾸밈
     for(const ball of balls){
         if(ball.below && !isCovered(ball)){
-            drawSnowman(ball);
             drawDecorations(ball);
+            drawSnowman(ball);
         }
     }
 
