@@ -18,6 +18,50 @@ let mouseY = 0;
 
 let shockTime = -2000;
 
+// 평소
+const lines = [
+    // 엉뚱함
+    "방금 태어났는데 벌써 겨울이네",
+    "내 코, 어제는 반찬이었대",
+    "운동했더니 살이 쪘어. 눈이라서",
+    "팔짱 끼고 싶은데 팔이 안 접혀",
+    "나 지금 숨 참는 중. 원래 안 쉬지만",
+    "발이 없어서 약속에 늦어",
+    "눈 온다. 내 친척들이야",
+    // 마우스와 연결
+    "커서야, 어디 가?",
+    "계속 보고 있었어. 할 게 없거든",
+    "손이 참 따뜻하네. 조금만 떨어져줘",
+    // 다정함
+    "천천히 해. 난 안 녹아",
+    "오늘도 잘 굴러왔네",
+    "물 한 잔 마시고 와. 난 얼음으로 할게",
+    "잘 안 뭉쳐지는 날도 있는 거야",
+    "여기 잠깐 있다 가도 돼"
+];
+
+// 7단 이상 트리
+const treeLines = [
+    "눈사람이었는데요, 트리가 됐어요",
+    "출세했다, 나",
+    "여기서 네 바탕화면까지 보여",
+    "반짝이는 건 전구야. 난 원래 빛났고",
+    "선물은 없어. 내가 선물이야"
+];
+
+// 옆 눈사람이 부서졌을 때
+const shockLines = [
+    "방금... 옆집 어디 갔어?",
+    "나 아무것도 못 봤어",
+    "다음은 나 아니지?",
+    "괜찮아, 다시 뭉치면 돼",
+    "이래서 안전거리가 필요해"
+];
+let talker = null; // 지금 말하는 눈사람
+let talkText = ""; // 하는 말
+let talkTime = 0;  // 말을 시작한 시각
+
+
 
 canvas.addEventListener("mousemove", function(event){
     mouseX = event.offsetX;
@@ -412,6 +456,56 @@ function breakAll(ball, hit){
     }
     held = null;
     shockTime = performance.now();
+    speak(shockLines); // 놀란 대사로 말하기
+}
+
+// 눈사람 하나를 뽑아 말하기
+function speak(list){
+    const heads = [];
+    for(const ball of balls){
+        if(ball.below && !isCovered(ball)) heads.push(ball);
+    }
+    if(heads.length === 0) return;
+
+    talker = heads[Math.floor(Math.random() * heads.length)];
+    if(!list) list = countStack(talker) >= 7 ? treeLines : lines; // 목록이 없으면 평소 대사
+
+    talkText = list[Math.floor(Math.random() * list.length)];
+    talkTime = performance.now();
+}
+
+setInterval(function(){
+    speak(); // 평소처럼 말하기
+}, 5000);
+
+function drawBubble(){
+    if(!talker || performance.now() - talkTime > 3000) return;
+    if(!balls.includes(talker) || !talker.below || isCovered(talker)) return;
+
+    ctx.save();
+    ctx.font = "13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    const w = ctx.measureText(talkText).width + 20; // 글자 길이에 맞추기
+    const h = 26;
+    const hat = countStack(talker) >= 4 ? 2.7 : 1.2; // 모자와 별 피하기
+    const x = Math.max(w / 2 + 4, Math.min(canvas.width - w / 2 - 4, talker.x));
+    const bottom = Math.max(h + 4, talker.y - talker.radius * hat - 8);
+
+    // 말풍선과 꼬리
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, bottom - h, w, h, 10);
+    ctx.moveTo(talker.x - 5, bottom - 1);
+    ctx.lineTo(talker.x + 5, bottom - 1);
+    ctx.lineTo(talker.x, bottom + 6);
+    ctx.fill();
+
+    // 글자
+    ctx.fillStyle = "#2b2b2b";
+    ctx.fillText(talkText, x, bottom - h / 2);
+    ctx.restore();
 }
 
 function updatePieces(){
@@ -553,6 +647,7 @@ function loop(){
     smoothSnow();
     updatePieces();
     draw();
+    drawBubble();
     requestAnimationFrame(loop);
 }
 loop();
