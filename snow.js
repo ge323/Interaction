@@ -61,6 +61,60 @@ function drawCircle(x, y, radius){
     ctx.fill();
 }
 
+function createBall(x){
+    const bumps = [];
+    for(let i = 0; i < 40; i++){
+        bumps.push({angle: Math.random() * Math.PI * 2, size: 0.04 + Math.random() * 0.05});
+    }
+    const specks = [];
+    for(let i = 0; i < 14; i++){
+        specks.push({
+            angle: Math.random() * Math.PI * 2,
+            dist: Math.random() * 0.75,
+            size: 0.03 + Math.random() * 0.05
+        });
+    }
+    return{x:x, y: groundY - 8, radius: 8, below: null, angle: 0, bumps: bumps, specks: specks};
+}
+
+function drawBumps(ball, extra){
+    const r = ball.radius;
+    for(const bump of ball.bumps){
+        drawCircle(Math.cos(bump.angle) * r * 0.9, Math.sin(bump.angle) * r * 0.9, r * bump.size + extra);
+    }
+}
+
+function drawBall(ball){
+    const r = ball.radius;
+
+    ctx.save();
+    ctx.translate(ball.x, ball.y);
+    ctx.rotate(ball.angle);
+
+    ctx.fillStyle = "#c3d3e6";
+    drawBumps(ball, 1);
+
+    ctx.fillStyle = "#fff";
+    drawCircle(0,0,r*0.95);
+    drawBumps(ball, 0);
+
+    ctx.fillStyle = "#dce7f3";
+    for(const speck of ball.specks){
+        drawCircle(Math.cos(speck.angle) * r * speck.dist, Math.sin(speck.angle) * r *speck.dist, r * speck.size);
+    }
+    ctx.restore();
+
+    const shade = ctx.createRadialGradient(
+        ball.x - r * 0.3, ball.y - r * 0.3, r * 0.2,
+        ball.x, ball.y, r
+    );
+    shade.addColorStop(0, "rgba(140, 165, 200, 0)");
+    shade.addColorStop(0.8, "rgba(140, 165, 200, 0.2)");
+    shade.addColorStop(1, "rgba(140, 165, 200, 0.1)");
+    ctx.fillStyle = shade;
+    drawCircle(ball.x, ball.y, r);
+}
+
 // 눈사람 꾸미기
 function drawSnowman(head){
     const x = head.x;
@@ -107,6 +161,77 @@ function drawSnowman(head){
     ctx.restore();
 }
 
+function countStack(head){
+    let count = 0;
+    let ball = head;
+    while(ball){
+        count++;
+        ball = ball.below;
+    }
+    return count;
+}
+
+function drawDecorations(head){
+    const count = countStack(head);
+    const x = head.x;
+    const y = head.y;
+    const r = head.radius;
+
+    ctx.save();
+
+    // 아래쪽 눈덩이들의 단추
+    ctx.fillStyle = "#2b2b2b";
+    let ball = head.below.below;
+    while(ball){
+        drawCircle(ball.x, ball.y - ball.radius * 0.2, ball.radius * 0.08);
+        drawCircle(ball.x, ball.y + ball.radius * 0.2, ball.radius * 0.08);
+        ball = ball.below;
+    }
+
+    // 3단: 목도리
+    if(count >= 3){
+        ctx.strokeStyle = "#d64545";
+        ctx.lineWidth = r * 0.28;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(x - r * 0.55, y + r * 0.85);
+        ctx.quadraticCurveTo(x, y + r * 1.1, x + r * 0.55, y + r * 0.85);
+        ctx.moveTo(x + r * 0.35, y + r * 0.95);
+        ctx.lineTo(x + r * 0.45, y + r * 1.5);
+        ctx.stroke();
+    }
+
+    // 4단: 모자
+    if(count >= 4){
+        ctx.fillStyle = "#3f5185";
+        ctx.fillRect(x - r * 0.5, y - r * 1.6, r, r * 0.75);
+        ctx.fillRect(x - r * 0.75, y - r * 0.9, r * 1.5, r * 0.16);
+        ctx.fillStyle = "#d64545";
+        ctx.fillRect(x - r * 0.5, y - r * 1.05, r, r * 0.15);
+    }
+
+    // 5단: 반짝이는 전구
+    if(count >= 5){
+        const colors = ["#ff6b6b", "#ffd93d", "#6bcb77", "#4d96ff"];
+        let body = head.below;
+        while(body){
+            for(let i = 0; i < 5; i++){
+                const angle = Math.PI * (0.2 + i * 0.15);
+                const isOn = Math.floor(performance.now() / 300 + i) % 2 === 0;
+                ctx.fillStyle = isOn ? colors[i % 4] : "#8a94a6";
+                drawCircle(
+                    body.x + Math.cos(angle) * body.radius * 0.8,
+                    body.y + Math.sin(angle) * body.radius * 0.8,
+                    body.radius * 0.08
+                );
+            }
+            body = body.below;
+        }
+    }
+
+    ctx.restore();
+}
+
 // 회면 그리기
 function draw(){
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -127,12 +252,17 @@ function draw(){
     } 
 
     ctx.strokeStyle = "#b8cbe0";
+    // 첫 번째: 눈덩이 그리기
     for(const ball of balls){
-        drawCircle(ball.x, ball.y, ball.radius);
-        ctx.stroke();
+        drawBall(ball);
     }
+
+    // 두 번째: 표정과 꾸밈
     for(const ball of balls){
-        if(ball.below && !isCovered(ball)) drawSnowman(ball);
+        if(ball.below && !isCovered(ball)){
+            drawSnowman(ball);
+            drawDecorations(ball);
+        }
     }
 
     ctx.fillStyle = "#fff";
@@ -162,29 +292,64 @@ function findHit(x, y){
     return null;
 }
 
-function breakBall(ball, x, hit){
-    balls.splice(balls.indexOf(ball), 1);
-    held = null;
+// 이 눈덩이가 속한 눈사람 전체 찾기
+function getStack(ball){
+    let top = ball;
+    let foundAbove = true;
 
-    const side = x < hit.x ? -1 : 1;
-    const far = x + side * ball.radius * 3;
-    const start = Math.max(0, Math.floor(Math.min(x, far)));
-    const end = Math.min(canvas.width - 1, Math.floor(Math.max(x, far)));
+    while(foundAbove){ // 맨 위까지 올라가기
+        foundAbove = false;
+        for(const other of balls){
+            if(other.below === top){
+                top = other;
+                foundAbove = true;
+                break;
+            }
+        }
+    }
+
+    const stack = [];
+    while(top){ // 내려오면서 모두 담기
+        stack.push(top);
+        top = top.below;
+    }
+    return stack;
+}
+
+// 눈덩이 하나 부수기 (side: 눈이 튀는 방향)
+function breakOne(ball, side){
+    balls.splice(balls.indexOf(ball), 1);
+
+    const far = ball.x + side * ball.radius * 3;
+    const start = Math.max(0, Math.floor(Math.min(ball.x, far)));
+    const end = Math.min(canvas.width - 1, Math.floor(Math.max(ball.x, far)));
     const each = (ball.radius - 8) * 50 / (end - start + 1);
 
     for(let i = start; i <= end; i++){
         snowHeight[i] += each;
     }
 
-    for(let i = 0; i < 25; i++){
+    for(let i = 0; i < 20; i++){
         pieces.push({
-            x: x + (Math.random() - 0.5) * ball.radius,
+            x: ball.x + (Math.random() - 0.5) * ball.radius,
             y: ball.y,
             vx: side * Math.random() * 3 + (Math.random() - 0.5) * 2,
             vy: -1 - Math.random() * 4,
             size: 2 + Math.random() * 3
         });
     }
+}
+
+// 굴린 눈덩이와 부딪힌 눈사람을 모두 부수기
+function breakAll(ball, hit){
+    const side = ball.x < hit.x ? 1 : -1;
+    const stack = getStack(hit);
+
+    breakOne(ball, -side);     // 굴린 눈은 뒤로 튀기
+    for(const part of stack){
+        breakOne(part, side);  // 눈사람은 앞으로 튀기
+    }
+    held = null;
 }
 
 function updatePieces(){
@@ -214,7 +379,7 @@ canvas.addEventListener("mousedown", function(event){
     // 쌓인 눈을 누르면 작은 눈덩이 생성
     const col = Math.floor(mx);
     if(!touched && snowHeight[col] > 2 && my >= groundY - snowHeight[col]){
-        held = {x: mx, y: groundY - 8, radius: 8, below: null};
+        held = createBall(mx);
         balls.push(held);
     }
     if(held){
@@ -245,7 +410,8 @@ canvas.addEventListener("mousemove", function(event){
         // 굴러가다가 세게 부딪히면 부서지기
         const hit = findHit(nextX + dir, held.y);
         if(hit && nextX !== held.x && speed > 1){
-            breakBall(held, nextX, hit);
+            held.x = nextX;
+            breakAll(held, hit);
             return;
         }
         const start = Math.max(0, Math.floor(Math.min(held.x, nextX)));
@@ -256,14 +422,28 @@ canvas.addEventListener("mousemove", function(event){
             collected += snowHeight[i];
             snowHeight[i] = 0;
         }
+
+        if(collected > 3){
+            pieces.push({
+                x:nextX, y: groundY - 2,
+                vx: -dir * Math.random()*1.5, vy: -Math.random() * 2,
+                size: 1 + Math.random()
+            });
+        }
     
         held.radius = Math.min(60, held.radius + collected * 0.01);
         held.y = groundY - held.radius;        
     }else {
         held.y = newY;
     }
+
+    const beforeX = held.x;
     held.x = Math.max(held.radius, Math.min(canvas.width - held.radius, nextX));
     held.y = Math.max(held.radius, held.y);
+
+    if(held.y >= groundY - held.radius){
+        held.angels += (held.x - beforeX) / held.radius;
+    }
 });
 
 window.addEventListener("mouseup", function(){
@@ -287,6 +467,17 @@ window.addEventListener("mouseup", function(){
         held.x = target.x;
         held.y = target.y - target.radius - held.radius + 6;
         held.below = target;
+
+        const amount = countStack(held) * 6;
+        for(let i = 0; i < amount; i++){
+            pieces.push({
+                x: held.x + (Math.random() - 0.5) * held.radius * 2,
+                y: held.y + held.radius,
+                vx: (Math.random() - 0.5) * 4,
+                vy: -Math.random() * 3,
+                size: 1+ Math.random() * 2
+            });
+        }
     }else{
         held.y = groundY - held.radius;
     }
