@@ -38,11 +38,69 @@ function update(){
     }
 }
 
+function smoothSnow(){
+    for(let i = 0; i < snowHeight.length - 1; i++){
+        const diff = snowHeight[i] - snowHeight[i+1];
+
+        if(Math.abs(diff) > 0.5){
+            const move = diff * 0.25;
+            snowHeight[i] -= move;
+            snowHeight[i+1] += move;
+        }
+    }
+}
+
 // 원그리기
 function drawCircle(x, y, radius){
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fill();
+}
+
+// 눈사람 꾸미기
+function drawSnowman(head){
+    const x = head.x;
+    const y = head.y;
+    const r = head.radius;
+    const body = head.below;
+    const br = body.radius;
+
+    ctx.save();
+    ctx.lineCap = "round";
+
+    // 눈과 단추
+    ctx.fillStyle = "#2b2b2b";
+    drawCircle(x - r * 0.35, y - r * 0.15, r * 0.1);
+    drawCircle(x + r * 0.35, y - r * 0.15, r * 0.1);
+    drawCircle(body.x, body.y - br * 0.2, br * 0.08);
+    drawCircle(body.x, body.y + br * 0.2, br * 0.08);
+
+    // 당근 코
+    ctx.fillStyle = "#f08c2e";
+    ctx.beginPath();
+    ctx.moveTo(x, y - r * 0.05);
+    ctx.lineTo(x + r * 0.35, y + r * 0.08);
+    ctx.lineTo(x, y + r * 0.18);
+    ctx.fill();
+
+    // 입
+    ctx.strokeStyle = "#2b2b2b";
+    ctx.lineWidth = r * 0.07;
+    ctx.beginPath();
+    ctx.arc(x, y + r * 0.2, r * 0.3, Math.PI * 0.2, Math.PI * 0.8);
+    ctx.stroke();
+
+    // 팔
+    ctx.strokeStyle = "#7a4a2b";
+    ctx.lineWidth = br * 0.1;
+    ctx.beginPath();
+    ctx.moveTo(body.x - br * 0.85, body.y - br * 0.3);
+    ctx.lineTo(body.x - br * 1.5, body.y - br * 0.8);
+    ctx.moveTo(body.x + br * 0.85, body.y - br * 0.3);
+    ctx.lineTo(body.x + br * 1.5, body.y - br * 0.8);
+    ctx.stroke();
+
+    ctx.restore();
 }
 
 // 회면 그리기
@@ -68,6 +126,9 @@ function draw(){
     for(const ball of balls){
         drawCircle(ball.x, ball.y, ball.radius);
         ctx.stroke();
+    }
+    for(const ball of balls){
+        if(ball.below && !isCovered(ball)) drawSnowman(ball);
     }
 }
 
@@ -125,7 +186,8 @@ canvas.addEventListener("mousemove", function(event){
     }else {
         held.y = newY;
     }
-    held.x = mx;
+    held.x = Math.max(held.radius, Math.min(canvas.width - held.radius, mx));
+    held.y = Math.max(held.radius, held.y);
 });
 
 window.addEventListener("mouseup", function(){
@@ -138,7 +200,11 @@ window.addEventListener("mouseup", function(){
             
             const isNear = Math.abs(held.x - other.x) < other.radius;
             const isAbove = held.y < other.y;
-            if(isNear && isAbove && (!target || other.y < target.y)) target = other;
+            const top = other.y - other.radius - held.radius * 2 + 6;
+            const fits = top >= 0
+                && other.x - held.radius >= 0
+                && other.x + held.radius <= canvas.width;
+            if(isNear && isAbove && fits && (!target || other.y < target.y)) target = other;
         }
     }
     if(target){
@@ -155,6 +221,7 @@ window.addEventListener("mouseup", function(){
 // 계산하고 그리기 반복
 function loop(){
     update();
+    smoothSnow();
     draw();
     requestAnimationFrame(loop);
 }
