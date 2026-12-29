@@ -20,42 +20,39 @@ let shockTime = -2000;
 
 // 평소
 const lines = [
-    // 엉뚱함
-    "방금 태어났는데 벌써 겨울이네",
-    "내 코, 어제는 반찬이었대",
-    "운동했더니 살이 쪘어. 눈이라서",
-    "팔짱 끼고 싶은데 팔이 안 접혀",
-    "나 지금 숨 참는 중. 원래 안 쉬지만",
-    "발이 없어서 약속에 늦어",
+    "벌써 겨울이네",
+    "내 코, 반찬이었대",
     "눈 온다. 내 친척들이야",
-    // 마우스와 연결
+    "팔짱이 안 껴져",
+    "발이 없어서 지각했어",
     "커서야, 어디 가?",
-    "계속 보고 있었어. 할 게 없거든",
-    "손이 참 따뜻하네. 조금만 떨어져줘",
-    // 다정함
-    "천천히 해. 난 안 녹아",
+    "계속 보고 있었어",
+    "손이 참 따뜻하네",
+    "천천히 해",
     "오늘도 잘 굴러왔네",
-    "물 한 잔 마시고 와. 난 얼음으로 할게",
-    "잘 안 뭉쳐지는 날도 있는 거야",
-    "여기 잠깐 있다 가도 돼"
+    "물 한 잔 마시고 와",
+    "쉬었다 가도 돼",
+    "나 심심해~",
+    "샌디야 뭐해",
+    "샌디의 하루는 어땠어?",
+    "샌디위치",
+    "떡볶이 먹고싶다",
+    "난 너가 좋아",
+    "오늘도 고생많았어!"
 ];
 
-// 7단 이상 트리
 const treeLines = [
-    "눈사람이었는데요, 트리가 됐어요",
     "출세했다, 나",
-    "여기서 네 바탕화면까지 보여",
-    "반짝이는 건 전구야. 난 원래 빛났고",
-    "선물은 없어. 내가 선물이야"
+    "나 이제 트리야",
+    "위쪽 공기 좋다",
+    "내가 선물이야"
 ];
 
-// 옆 눈사람이 부서졌을 때
 const shockLines = [
-    "방금... 옆집 어디 갔어?",
+    "옆집 어디 갔어?",
     "나 아무것도 못 봤어",
     "다음은 나 아니지?",
-    "괜찮아, 다시 뭉치면 돼",
-    "이래서 안전거리가 필요해"
+    "다시 뭉치면 돼"
 ];
 let talker = null; // 지금 말하는 눈사람
 let talkText = ""; // 하는 말
@@ -474,37 +471,63 @@ function speak(list){
     talkTime = performance.now();
 }
 
-setInterval(function(){
-    speak(); // 평소처럼 말하기
-}, 5000);
+// 8~15초 사이에 한 번씩 말하기
+function talkLater(){
+    const wait = 8000 + Math.random() * 7000;
+    setTimeout(function(){
+        speak();
+        talkLater(); // 다음 말도 예약
+    }, wait);
+}
+talkLater();
+
+// 긴 문장을 띄어쓰기 기준으로 나누기
+function wrapText(text, maxWidth){
+    const rows = [];
+    let row = "";
+    for(const word of text.split(" ")){
+        const longer = row ? row + " " + word : word;
+        if(row && ctx.measureText(longer).width > maxWidth){
+            rows.push(row);
+            row = word;
+        }else{
+            row = longer;
+        }
+    }
+    rows.push(row);
+    return rows;
+}
 
 function drawBubble(){
-    if(!talker || performance.now() - talkTime > 3000) return;
+    if(!talker || performance.now() - talkTime > 5000) return; // 5초 동안 보이기
     if(!balls.includes(talker) || !talker.below || isCovered(talker)) return;
 
     ctx.save();
-    ctx.font = "13px sans-serif";
+    ctx.font = "15px Jua, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
-    const w = ctx.measureText(talkText).width + 20; // 글자 길이에 맞추기
-    const h = 26;
-    const hat = countStack(talker) >= 4 ? 2.7 : 1.2; // 모자와 별 피하기
+    const rows = wrapText(talkText, 110); // 110px 넘으면 줄바꿈
+    let w = 0;
+    for(const row of rows) w = Math.max(w, ctx.measureText(row).width);
+    w += 24;
+    const h = rows.length * 20 + 12;
+    const hat = countStack(talker) >= 4 ? 2.7 : 1.2;
     const x = Math.max(w / 2 + 4, Math.min(canvas.width - w / 2 - 4, talker.x));
     const bottom = Math.max(h + 4, talker.y - talker.radius * hat - 8);
 
-    // 말풍선과 꼬리
     ctx.fillStyle = "#fff";
     ctx.beginPath();
-    ctx.roundRect(x - w / 2, bottom - h, w, h, 10);
+    ctx.roundRect(x - w / 2, bottom - h, w, h, 14);
     ctx.moveTo(talker.x - 5, bottom - 1);
     ctx.lineTo(talker.x + 5, bottom - 1);
     ctx.lineTo(talker.x, bottom + 6);
     ctx.fill();
 
-    // 글자
-    ctx.fillStyle = "#2b2b2b";
-    ctx.fillText(talkText, x, bottom - h / 2);
+    ctx.fillStyle = "#3b4a6b";
+    for(let i = 0; i < rows.length; i++){
+        ctx.fillText(rows[i], x, bottom - h + 16 + i * 20);
+    }
     ctx.restore();
 }
 
