@@ -4,6 +4,10 @@ const groundY = 300;
 
 const snowHeight = new Array(canvas.width).fill(0);
 
+const balls = [];
+let held = null;
+
+
 // 눈송이 100개 생성
 const flakes = [];
 for(let i = 0; i < 100; i++){
@@ -54,10 +58,39 @@ function draw(){
         drawCircle(flake.x, flake.y, flake.size);
     }
 
+    // 눈더미(쌓이는 눈)
     for(let i = 0; i < snowHeight.length; i++){
        ctx.fillRect(i, groundY - snowHeight[i], 1, snowHeight[i]);
     } 
+
+    ctx.strokeStyle = "#b8cbe0";
+    for(const ball of balls){
+        drawCircle(ball.x, groundY - ball.radius, ball.radius);
+        ctx.stroke();
+    }
 }
+
+canvas.addEventListener("mousedown", function(event){
+    const mx = event.offsetX;
+    const my = event.offsetY;
+
+    for(const ball of balls){
+        const distance = Math.hypot(mx - ball.x, my - (groundY - ball.radius));
+        if(distance <= ball.radius) held = ball;
+    }
+    if(held) return;
+
+    // 쌓인 눈을 누르면 작은 눈덩이 생성
+    const col = Math.floor(mx);
+    if(snowHeight[col] > 2 && my >= groundY - snowHeight[col]){
+        held = {x: mx, radius: 8};
+        balls.push(held);
+    }
+});
+
+window.addEventListener("mouseup", function(){
+    held = null;
+});
 
 // 계산하고 그리기 반복
 function loop(){
