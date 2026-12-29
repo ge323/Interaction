@@ -1,45 +1,68 @@
 const canvas = document.getElementById("snow");
 const ctx = canvas.getContext("2d");
-
 const groundY = 300;
-let x = 100;
-let radius = 40;
-function draw(){
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    ctx.fillStyle = "#dfe9f5";
-    ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
-    
-    // 눈덩이
-    ctx.fillStyle = "#ffffff";
+const snowHeight = new Array(canvas.width).fill(0);
+
+// 눈송이 100개 생성
+const flakes = [];
+for(let i = 0; i < 100; i++){
+    flakes.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * groundY,
+        size: 1+Math.random() * 2,
+        speed: 0.5 + Math.random() * 1.5
+    });
+}
+
+// 위치 계산
+function update(){
+    for(const flake of flakes){
+        flake.y += flake.speed;
+
+        const col = Math.floor(flake.x);
+
+        if(flake.y >= groundY - snowHeight[col]){
+            for(let i = col - 10; i <= col + 10; i++){
+                if(snowHeight[i] < 40) snowHeight[i] += 0.5;
+            }
+
+            flake.y = 0;
+            flake.x = Math.random() * canvas.width;
+        }
+    }
+}
+
+// 원그리기
+function drawCircle(x, y, radius){
     ctx.beginPath();
-    ctx.arc(x, groundY - radius, radius, 0, Math.PI * 2); //길 위에 눈덩이 위치
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fill();
 }
 
-let isDragging = false;
+// 회면 그리기
+function draw(){
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-// 마우스 움직일 때 마다 실행
-canvas.addEventListener("mousedown", function(event){
-    const dx = event.offsetX - x;
-    const dy = event.offsetY - (groundY - radius);
-    const distance = Math.hypot(dx, dy);
+    // 길
+    ctx.fillStyle = "#dfe9f5";
+    ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
 
-    if(distance <= radius){
-        isDragging = true;
+    // 눈송이
+    ctx.fillStyle = "#fff";
+    for(const flake of flakes){
+        drawCircle(flake.x, flake.y, flake.size);
     }
-});
 
-console.log("잡고 있냐?", isDragging);
-canvas.addEventListener("mousemove", function(event){
-    if(!isDragging) return;
+    for(let i = 0; i < snowHeight.length; i++){
+       ctx.fillRect(i, groundY - snowHeight[i], 1, snowHeight[i]);
+    } 
+}
 
-    x = event.offsetX;
+// 계산하고 그리기 반복
+function loop(){
+    update();
     draw();
-});
-
-window.addEventListener("mouseup", function(){
-    isDragging = false;
-});
-
-draw();
+    requestAnimationFrame(loop);
+}
+loop();
