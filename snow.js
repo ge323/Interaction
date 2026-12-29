@@ -92,6 +92,26 @@ window.addEventListener("mouseup", function(){
     held = null;
 });
 
+// 눈 잡고 굴리기
+canvas.addEventListener("mousemove", function(event){
+    if(!held) return;
+
+    const mx = event.offsetX;
+
+    const start = Math.max(0, Math.floor(Math.min(held.x, mx)));
+    const end = Math.min(canvas.width - 1, Math.floor(Math.max(held.x, mx)));
+
+    let collected = 0;
+    for(let i = start; i <= end; i++){
+        collected += snowHeight[i];
+        snowHeight[i] = 0;
+    }
+
+    held.radius = Math.min(60, held.radius + collected * 0.01);
+    held.x = mx;
+});
+
+
 // 계산하고 그리기 반복
 function loop(){
     update();
