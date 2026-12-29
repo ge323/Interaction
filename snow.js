@@ -139,6 +139,19 @@ function isCovered(ball){
     return false;
 }
 
+function findHit(x, y){
+    for(const other of balls){
+        if(other === held) continue;
+
+        const distance = Math.hypot(x - other.x, y - other.y);
+        const isTouching = distance < held.radius + other.radius;
+        const isCloser = Math.abs(x - other.x) < Math.abs(held.x - other.x)
+
+        if(isTouching && isCloser) return other;
+    }
+    return null;
+}
+
 canvas.addEventListener("mousedown", function(event){
     const mx = event.offsetX;
     const my = event.offsetY;
@@ -170,10 +183,16 @@ canvas.addEventListener("mousemove", function(event){
 
     const mx = event.offsetX;
     const newY = event.offsetY - grabY;
+    let nextX = mx;
 
     if(newY > groundY - held.radius - 10){
-        const start = Math.max(0, Math.floor(Math.min(held.x, mx)));
-        const end = Math.min(canvas.width - 1, Math.floor(Math.max(held.x, mx)));
+        const dir = Math.sign(mx - held.x);
+        nextX = held.x;
+        while(Math.abs(mx - nextX) >= 1 && !findHit(nextX + dir, held.y)){
+            nextX += dir;
+        }
+        const start = Math.max(0, Math.floor(Math.min(held.x, nextX)));
+        const end = Math.min(canvas.width - 1, Math.floor(Math.max(held.x, nextX)));
     
         let collected = 0;
         for(let i = start; i <= end; i++){
@@ -186,7 +205,7 @@ canvas.addEventListener("mousemove", function(event){
     }else {
         held.y = newY;
     }
-    held.x = Math.max(held.radius, Math.min(canvas.width - held.radius, mx));
+    held.x = Math.max(held.radius, Math.min(canvas.width - held.radius, nextX));
     held.y = Math.max(held.radius, held.y);
 });
 
