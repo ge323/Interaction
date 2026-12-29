@@ -9,6 +9,10 @@ let held = null;
 
 let grabY = 0;
 
+let lastX = 0;
+let lastTime = 0;
+const pieces = [];
+
 // 눈송이 100개 생성
 const flakes = [];
 for(let i = 0; i < 100; i++){
@@ -130,6 +134,12 @@ function draw(){
     for(const ball of balls){
         if(ball.below && !isCovered(ball)) drawSnowman(ball);
     }
+
+    ctx.fillStyle = "#fff";
+    for(const piece of pieces){
+        drawCircle(piece.x, piece.y, piece.size);
+        ctx.stroke();
+    }
 }
 
 function isCovered(ball){
@@ -150,6 +160,42 @@ function findHit(x, y){
         if(isTouching && isCloser) return other;
     }
     return null;
+}
+
+function breakBall(ball, x, hit){
+    balls.splice(balls.indexOf(ball), 1);
+    held = null;
+
+    const side = x < hit.x ? -1 : 1;
+    const far = x + side * ball.radius * 3;
+    const start = Math.max(0, Math.floor(Math.min(x, far)));
+    const end = Math.min(canvas.width - 1, Math.floor(Math.max(x, far)));
+    const each = (ball.radius - 8) * 50 / (end - start + 1);
+
+    for(let i = start; i <= end; i++){
+        snowHeight[i] += each;
+    }
+
+    for(let i = 0; i < 25; i++){
+        pieces.push({
+            x: x + (Math.random() - 0.5) * ball.radius,
+            y: ball.y,
+            vx: side * Math.random() * 3 + (Math.random() - 0.5) * 2,
+            vy: -1 - Math.random() * 4,
+            size: 2 + Math.random() * 3
+        });
+    }
+}
+
+function updatePieces(){
+    for(let i = pieces.length - 1; i >= 0; i--){
+        const piece = pieces[i];
+        piece.vy += 0.15;
+        piece.x += piece.vx;
+        piece.y += piece.vy;
+
+        if(piece.y > groundY) pieces.splice(i, 1);
+    }
 }
 
 canvas.addEventListener("mousedown", function(event){
@@ -174,6 +220,8 @@ canvas.addEventListener("mousedown", function(event){
     if(held){
         held.below = null;
         grabY = my - held.y;
+        lastX = mx;
+        lastTime = event.timeStamp;
     }
 });
 
@@ -184,12 +232,21 @@ canvas.addEventListener("mousemove", function(event){
     const mx = event.offsetX;
     const newY = event.offsetY - grabY;
     let nextX = mx;
+    const speed = Math.abs(mx - lastX) / Math.max(1, event.timeStamp - lastTime);
+    lastX = mx;
+    lastTime = event.timeStamp;
 
     if(newY > groundY - held.radius - 10){
         const dir = Math.sign(mx - held.x);
         nextX = held.x;
         while(Math.abs(mx - nextX) >= 1 && !findHit(nextX + dir, held.y)){
             nextX += dir;
+        }
+        // 굴러가다가 세게 부딪히면 부서지기
+        const hit = findHit(nextX + dir, held.y);
+        if(hit && nextX !== held.x && speed > 1){
+            breakBall(held, nextX, hit);
+            return;
         }
         const start = Math.max(0, Math.floor(Math.min(held.x, nextX)));
         const end = Math.min(canvas.width - 1, Math.floor(Math.max(held.x, nextX)));
@@ -241,6 +298,7 @@ window.addEventListener("mouseup", function(){
 function loop(){
     update();
     smoothSnow();
+    updatePieces();
     draw();
     requestAnimationFrame(loop);
 }
