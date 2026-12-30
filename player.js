@@ -160,6 +160,7 @@ function drawPlayers(){
     if(!myName) return; // 입장 전에는 안 그리기
     moveMe();
     moveOthers();
+    moveBalls();
 
     for(const id in others){
         if(others[id].goal !== null) drawPlayer(others[id], others[id].name);
@@ -207,17 +208,24 @@ let lastSent = "";
 
 // 1초에 5번, 달라졌을 때만 내 위치 보내기
 setInterval(function(){
+    sendMove(held);
+}, 200);
+
+// ball: 같이 보낼 눈덩이 (없으면 null)
+function sendMove(ball){
     if(!room || !myName) return;
     const data = { id: me.id, x: Math.round(me.x), dir: me.dir, pose: me.pose };
+    if(ball) data.ball = packBall(ball);
     const text = JSON.stringify(data);
     if(text === lastSent) return;
     lastSent = text;
     room.send({ type: "broadcast", event: "move", payload: data });
-}, 200);
+}
 
 // 다른 사람이 움직였을 때
 function onMove(message){
     const data = message.payload;
+    if(data.ball) applyBall(data.ball); // 굴리는 눈덩이
     const who = others[data.id];
     if(!who) return;
     if(who.goal === null) who.x = data.x; // 처음 위치는 바로 이동
@@ -229,7 +237,9 @@ function onMove(message){
 // 출석부가 바뀌었을 때: 새 사람 추가, 나간 사람 제거
 function syncPlayers(state){
     for(const id in others){
-        if(!state[id]) delete others[id];
+        if(state[id]) continue;
+        delete others[id];
+        dropBalls(id);
     }
     for(const id in state){
         if(id === me.id || others[id]) continue;

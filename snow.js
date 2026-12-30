@@ -140,7 +140,7 @@ function createBall(x){
             size: 0.06 + Math.random() * 0.08
         });
     }
-    return{x:x, y: groundY - 8, radius: 8, below: null, angle: 0, bumps: bumps, specks: specks};
+    return{id: Math.random().toString(36).slice(2), holder: null, x:x, y: groundY - 8, radius: 8, below: null, angle: 0, bumps: bumps, specks: specks};
 }
 
 function drawBumps(ball, extra){
@@ -167,7 +167,7 @@ function drawBall(ball){
     ctx.restore();
 
     // 표면의 눈 뭉치: 위치는 돌고, 그림자는 항상 오른쪽 아래
-    const dark = ball === held ? 0.32 : 0.12; // 굴릴 때 더 진하게
+    const dark = ball === held || ball.holder ? 0.32 : 0.12; // 굴릴 때 더 진하게
     for(const speck of ball.specks){
         const angle = speck.angle + ball.angle;
         const x = ball.x + Math.cos(angle) * r * speck.dist;
@@ -476,7 +476,7 @@ function breakAll(ball, hit){
     for(const part of stack){
         breakOne(part, side);  // 눈사람은 앞으로 튀기
     }
-    held = null;
+    if(!balls.includes(held)) held = null; // 내 눈덩이가 부서졌으면 놓기
     shockTime = performance.now();
     speak(shockLines); // 놀란 대사로 말하기
 }
@@ -576,7 +576,7 @@ canvas.addEventListener("mousedown", function(event){
         const distance = Math.hypot(mx - ball.x, my - ball.y);
         if(distance <= ball.radius){
             touched = true;
-            if(!isCovered(ball)) held = ball;
+            if(!isCovered(ball) && !ball.holder) held = ball; // 남이 잡은 건 못 잡기
         }
     }
 
@@ -615,6 +615,7 @@ canvas.addEventListener("mousemove", function(event){
         const hit = findHit(nextX + dir, held.y);
         if(hit && nextX !== held.x && speed > 0.7){
             held.x = nextX;
+            sendBreak(held, hit); // 다른 사람에게도 알리기
             breakAll(held, hit);
             return;
         }
@@ -656,7 +657,7 @@ window.addEventListener("mouseup", function(){
     let target = null;
     if(held.y < groundY - held.radius){
         for(const other of balls){
-            if(other === held || isCovered(other)) continue;
+            if(other === held || other.holder || isCovered(other)) continue;
             
             const isNear = Math.abs(held.x - other.x) < other.radius;
             const isAbove = held.y < other.y;
@@ -685,7 +686,10 @@ window.addEventListener("mouseup", function(){
     }else{
         held.y = groundY - held.radius;
     }
+    const dropped = held;
     held = null;
+    dropped.goal = null;
+    sendMove(dropped); // 놓은 위치 알리기
 });
 
 

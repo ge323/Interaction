@@ -1,0 +1,119 @@
+// ===== 눈덩이 함께 굴리기 =====
+const brokenIds = new Set(); // 이미 부서진 눈덩이 번호
+let gotWorld = false;        // 지금까지의 거리를 받았나?
+
+function findBall(id){
+    return balls.find(function(ball){ return ball.id === id; }) || null;
+}
+
+// 눈덩이를 보낼 수 있는 모양으로 바꾸기
+function packBall(ball){
+    return {
+        id: ball.id,
+        x: Math.round(ball.x),
+        y: Math.round(ball.y),
+        radius: Math.round(ball.radius * 10) / 10,
+        below: ball.below ? ball.below.id : null, // 밑에 있는 눈덩이의 번호
+        holder: ball === held ? me.id : ball.holder
+    };
+}
+
+// 받은 눈덩이를 내 화면에 반영하기
+function applyBall(data){
+    if(brokenIds.has(data.id)) return;
+
+    let ball = findBall(data.id);
+    if(ball === held && ball) return; // 내가 잡고 있으면 무시
+
+    if(!ball){ // 처음 보는 눈덩이면 만들기
+        ball = createBall(data.x);
+        ball.id = data.id;
+        ball.y = data.y;
+        ball.radius = data.radius;
+        balls.push(ball);
+    }
+    ball.goal = { x: data.x, y: data.y, radius: data.radius };
+    ball.holder = data.holder;
+    ball.below = findBall(data.below);
+}
+
+// 다른 사람의 눈덩이를 부드럽게 움직이기
+function moveBalls(){
+    for(const ball of balls){
+        if(!ball.goal || ball === held) continue;
+
+        const beforeX = ball.x;
+        ball.x += (ball.goal.x - ball.x) * 0.15;
+        ball.y += (ball.goal.y - ball.y) * 0.15;
+        ball.radius += (ball.goal.radius - ball.radius) * 0.15;
+
+        // 땅에서 구르면 돌리고, 지나간 자리의 눈 치우기
+        if(ball.holder && ball.y >= groundY - ball.radius - 4){
+            ball.angle += (ball.x - beforeX) / ball.radius;
+            const start = Math.max(0, Math.floor(Math.min(beforeX, ball.x)));
+            const end = Math.min(canvas.width - 1, Math.floor(Math.max(beforeX, ball.x)));
+            for(let i = start; i <= end; i++) snowHeight[i] = 0;
+        }
+    }
+}
+
+// ----- 부수기 -----
+function sendBreak(ball, hit){
+    if(!room) return;
+    room.send({ type: "broadcast", event: "break", payload: { ball: packBall(ball), hit: hit.id } });
+}
+
+function onBreak(message){
+    const data = message.payload;
+    applyBall(data.ball);
+    const ball = findBall(data.ball.id);
+    const hit = findBall(data.hit);
+    if(!ball || !hit) return;
+
+    ball.x = data.ball.x;
+    ball.y = data.ball.y;
+    breakAll(ball, hit);
+}
+
+// ----- 늦게 들어온 사람에게 거리 보여주기 -----
+function askWorld(turn){
+    if(gotWorld || turn > 3) return;
+    room.send({ type: "broadcast", event: "hello", payload: { id: me.id, turn: turn } });
+    setTimeout(function(){ askWorld(turn + 1); }, 1500); // 답이 없으면 다시 묻기
+}
+
+// 누가 들어오면 한 명만 대표로 대답하기
+function onHello(message){
+    const data = message.payload;
+    const ids = [me.id, ...Object.keys(others)].filter(function(id){ return id !== data.id; }).sort();
+    if(ids[data.turn % ids.length] !== me.id) return;
+
+    const snow = [];
+    for(let i = 0; i < snowHeight.length; i += 10) snow.push(Math.round(snowHeight[i]));
+
+    room.send({ type: "broadcast", event: "world", payload: {
+        to: data.id, balls: balls.map(packBall), snow: snow
+    } });
+}
+
+function onWorld(message){
+    const data = message.payload;
+    if(data.to !== me.id || gotWorld) return;
+    gotWorld = true;
+
+    for(const item of data.balls) applyBall(item);
+    for(const item of data.balls){ // 모두 만든 다음 위아래를 연결
+        const ball = findBall(item.id);
+        if(ball) ball.below = findBall(item.below);
+    }
+    for(let i = 0; i < snowHeight.length; i++) snowHeight[i] = data.snow[Math.floor(i / 10)] || 0;
+}
+
+// 눈덩이를 잡은 채 나간 사람이 있으면 내려놓기
+function dropBalls(id){
+    for(const ball of balls){
+        if(ball.holder !== id) continue;
+        ball.holder = null;
+        ball.goal = { x: ball.x, y: groundY - ball.radius, radius: ball.radius };
+    }
+}
