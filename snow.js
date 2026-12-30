@@ -690,6 +690,7 @@ window.addEventListener("mouseup", function(){
     held = null;
     dropped.goal = null;
     sendMove(dropped); // 놓은 위치 알리기
+    saveStack(dropped); // 저장하기
 });
 
 

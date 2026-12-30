@@ -61,6 +61,10 @@ function moveBalls(){
 function sendBreak(ball, hit){
     if(!room) return;
     room.send({ type: "broadcast", event: "break", payload: { ball: packBall(ball), hit: hit.id } });
+
+    // 부서질 눈덩이를 저장 목록에서도 지우기
+    const parts = [ball, ...getStack(hit)];
+    removeSaved(parts.map(function(part){ return part.id; }));
 }
 
 function onBreak(message){
