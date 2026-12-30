@@ -131,7 +131,7 @@ function createBall(x){
         specks.push({
             angle: Math.random() * Math.PI * 2,
             dist: Math.random() * 0.75,
-            size: 0.03 + Math.random() * 0.05
+            size: 0.06 + Math.random() * 0.08
         });
     }
     return{x:x, y: groundY - 8, radius: 8, below: null, angle: 0, bumps: bumps, specks: specks};
@@ -158,7 +158,7 @@ function drawBall(ball){
     drawCircle(0,0,r*0.95);
     drawBumps(ball, 0);
 
-    ctx.fillStyle = "#dce7f3";
+    ctx.fillStyle = "#c3d4e6";
     for(const speck of ball.specks){
         drawCircle(Math.cos(speck.angle) * r * speck.dist, Math.sin(speck.angle) * r *speck.dist, r * speck.size);
     }
@@ -588,7 +588,7 @@ canvas.addEventListener("mousemove", function(event){
     lastX = mx;
     lastTime = event.timeStamp;
 
-    if(newY > groundY - held.radius - 10){
+    if(newY > groundY - held.radius - 30){
         const dir = Math.sign(mx - held.x);
         nextX = held.x;
         while(Math.abs(mx - nextX) >= 1 && !findHit(nextX + dir, held.y)){
@@ -596,7 +596,7 @@ canvas.addEventListener("mousemove", function(event){
         }
         // 굴러가다가 세게 부딪히면 부서지기
         const hit = findHit(nextX + dir, held.y);
-        if(hit && nextX !== held.x && speed > 1){
+        if(hit && nextX !== held.x && speed > 0.7){
             held.x = nextX;
             breakAll(held, hit);
             return;
@@ -618,7 +618,7 @@ canvas.addEventListener("mousemove", function(event){
             });
         }
     
-        held.radius = Math.min(60, held.radius + collected * 0.01);
+        held.radius = Math.min(60, held.radius + collected * 0.08 / held.radius);
         held.y = groundY - held.radius;        
     }else {
         held.y = newY;
@@ -629,7 +629,7 @@ canvas.addEventListener("mousemove", function(event){
     held.y = Math.max(held.radius, held.y);
 
     if(held.y >= groundY - held.radius){
-        held.angels += (held.x - beforeX) / held.radius;
+        held.angle += (held.x - beforeX) / held.radius;
     }
 });
 
