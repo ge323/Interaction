@@ -1,7 +1,8 @@
 // ===== 눈싸움 =====
-const THROW_SPEED = 0.5; // 이보다 빠르게 휘두르며 놓으면 던지기
-let handX = 0, handY = 0, handTime = 0; // 직전 마우스
-let handVx = 0, handVy = 0;             // 마우스 속도 (1ms에 몇 px)
+// 규칙: 들어 올린 눈덩이를 놓으면 항상 날아가요. 세게 휘두를수록 멀리!
+const recent = [];        // 최근 마우스 움직임
+let handX = 0, handY = 0, handTime = 0;
+let handVx = 0, handVy = 0; // 마우스 속도 (1ms에 몇 px)
 
 window.addEventListener("mousemove", function(event){
     if(!held || event.target !== canvas) return;
@@ -17,22 +18,35 @@ window.addEventListener("mousemove", function(event){
     handX = mouse.x;
     handY = mouse.y;
     handTime = event.timeStamp;
+    recent.push({ vx: handVx, vy: handVy, time: handTime });
+    if(recent.length > 30) recent.shift();
 });
 
-// 던지는 중이면 true, 그냥 놓는 거면 false
+// 놓기 직전 0.15초 동안 가장 빨랐던 순간 찾기
+function getHandSpeed(now){
+    let best = { vx: 0, vy: 0, speed: 0 };
+    for(const item of recent){
+        const speed = Math.hypot(item.vx, item.vy);
+        if(now - item.time < 150 && speed > best.speed) best = { vx: item.vx, vy: item.vy, speed: speed };
+    }
+    recent.length = 0;
+    return best;
+}
+
+// 날렸으면 true, 쌓거나 땅에 놓는 거면 false
 function tryThrow(ball, time){
-    const isLifted = ball.y < groundY - ball.radius - 1;
+    const hand = getHandSpeed(time);
+    if(ball.y >= groundY - ball.radius - 1) return false; // 들지 않았으면 그냥 놓기
+
     const isOver = balls.some(function(other){ // 쌓을 수 있는 눈덩이 위에 있나?
         return other !== ball && !other.fly && !other.holder && !isCovered(other)
             && Math.abs(ball.x - other.x) < other.radius && ball.y < other.y;
     });
-    const limitSpeed = isOver ? THROW_SPEED * 3 : THROW_SPEED; // 쌓으려는 거면 웬만해선 안 던지기
-    const isFast = Math.hypot(handVx, handVy) > limitSpeed && time - handTime < 80;
-    if(!isLifted || !isFast) return false;
+    if(isOver && hand.speed < 1.5) return false; // 쌓기
 
     const weight = Math.max(0.5, 1.1 - ball.radius / 100); // 클수록 덜 날아가기
     const limit = function(value){ return Math.max(-15, Math.min(15, value * 10 * weight)); };
-    startFly(ball, limit(handVx), limit(handVy) - 2, me.id);
+    startFly(ball, limit(hand.vx), limit(hand.vy) - Math.min(2, hand.speed * 3), me.id);
 
     if(room) room.send({ type: "broadcast", event: "throw", payload: {
         ball: packBall(ball), vx: ball.fly.vx, vy: ball.fly.vy, by: me.id
@@ -74,27 +88,7 @@ function moveFlying(){
             fly.vx *= -0.4;
         }
 
-        // 내가 맞았나? (맞은 사람이 직접 판단해요)
-        if(fly.by !== me.id && Math.hypot(ball.x - me.x, ball.y - (groundY - 32 + me.y)) < ball.radius + 20){
-            const data = { ball: ball.id, who: me.id, dir: fly.vx < 0 ? -1 : 1, by: fly.by };
-            room.send({ type: "broadcast", event: "hit", payload: data });
-            removeSaved([ball.id]);
-            showHit(data, me);
-            continue;
-        }
-
-        // 눈사람에 맞았나? (던진 사람이 판단해요)
-        if(fly.by === me.id && fly.age > 6){
-            const hit = balls.find(function(other){
-                return other !== ball && !other.fly && !other.holder && other !== held
-                    && Math.hypot(ball.x - other.x, ball.y - other.y) < (ball.radius + other.radius) * 0.9;
-            });
-            if(hit){
-                sendBreak(ball, hit);
-                breakAll(ball, hit);
-                continue;
-            }
-        }
+        if(fly.by === me.id && checkHit(ball)) continue; // 맞았는지는 던진 사람이 판단
 
         // 땅에 떨어지면 다시 굴릴 수 있는 눈덩이로
         if(ball.y >= groundY - ball.radius){
@@ -108,10 +102,44 @@ function moveFlying(){
     }
 }
 
+// 눈덩이가 캐릭터의 발끝부터 머리까지 어디든 닿았나?
+function isTouchingPlayer(ball, who){
+    const feet = groundY - 10 + who.y;
+    const head = groundY - 60 + who.y;
+    const nearY = Math.max(head, Math.min(feet, ball.y)); // 몸에서 가장 가까운 높이
+    return Math.hypot(ball.x - who.x, ball.y - nearY) < ball.radius + 16;
+}
+
+// 내가 던진 눈덩이가 무언가에 맞았나?
+function checkHit(ball){
+    const fly = ball.fly;
+
+    for(const id in others){
+        if(others[id].goal === null || !isTouchingPlayer(ball, others[id])) continue;
+        const data = { ball: ball.id, who: id, dir: fly.vx < 0 ? -1 : 1 };
+        room.send({ type: "broadcast", event: "hit", payload: data });
+        removeSaved([ball.id]);
+        showHit(data);
+        return true;
+    }
+
+    if(fly.age <= 6 || Math.abs(fly.vx) < 4) return false; // 살살 놓은 건 눈사람을 안 부숨
+    const hit = balls.find(function(other){
+        return other !== ball && other !== held && !other.fly && !other.holder
+            && Math.hypot(ball.x - other.x, ball.y - other.y) < (ball.radius + other.radius) * 0.9;
+    });
+    if(!hit) return false;
+    sendBreak(ball, hit);
+    breakAll(ball, hit);
+    return true;
+}
+
 // 맞은 장면 보여주기
-function showHit(data, who){
+function showHit(data){
     const ball = findBall(data.ball);
     if(ball) breakOne(ball, -data.dir);
+
+    const who = data.who === me.id ? me : others[data.who];
     if(!who) return;
     who.hitTime = performance.now();
     who.vy = -4;               // 살짝 튀어 오르기
@@ -119,7 +147,5 @@ function showHit(data, who){
 }
 
 function onHit(message){
-    const data = message.payload;
-    showHit(data, others[data.who]);
-    if(data.by === me.id) removeSaved([data.ball]);
+    showHit(message.payload);
 }

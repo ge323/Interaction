@@ -135,7 +135,13 @@ const keys = {};      // 지금 누르고 있는 키
 let useKeys = false;  // 키보드로 움직이는 중인가?
 
 window.addEventListener("keydown", function(event){
-    if(!myName || event.target.tagName === "INPUT") return; // 글자를 칠 때는 무시
+    if(!myName) return;
+
+    // 글자를 치는 중이면 무시. 채팅칸이 비어 있으면 방향키와 스페이스는 사용 가능
+    if(event.target.tagName === "INPUT"){
+        const isGameKey = ["ArrowLeft", "ArrowRight", "ArrowUp", "Space"].includes(event.code);
+        if(chatInput.value !== "" || !isGameKey) return;
+    }
 
     if(event.code === "Enter"){ // 엔터를 누르면 바로 채팅
         event.preventDefault();
@@ -285,6 +291,13 @@ function drawPlayer(who, name){
     ctx.strokeText(name, who.x, groundY - 83 + who.y); // 이름표는 머리 위에
     ctx.fillText(name, who.x, groundY - 83 + who.y);
 
+    if(performance.now() - who.hitTime < 1000){ // 맞은 순간 표시
+        ctx.fillStyle = "#ffd93d";
+        ctx.font = "20px Jua, sans-serif";
+        ctx.strokeText("명중!", who.x, groundY - 105 + who.y);
+        ctx.fillText("명중!", who.x, groundY - 105 + who.y);
+        ctx.font = "15px Jua, sans-serif";
+    }
     if(performance.now() - who.chatTime < 6000) drawChat(who);
     ctx.restore();
 }
@@ -369,14 +382,15 @@ const chatInput = document.getElementById("chatInput");
 
 chatForm.addEventListener("submit", function(event){
     event.preventDefault();
+    chatInput.blur(); // 한글 마지막 글자까지 확정하기
     const text = chatInput.value.trim();
-    if(!text || !room) return;
+    chatInput.value = "";
+    if(!text || !room) return; // 빈칸에서 엔터를 누르면 채팅 끝내기
+    setTimeout(function(){ chatInput.focus(); }, 0); // 바로 이어서 칠 수 있게
 
     me.chat = text;
     me.chatTime = performance.now();
     room.send({ type: "broadcast", event: "chat", payload: { id: me.id, text: text } });
-    chatInput.value = "";
-    chatInput.blur(); // 보낸 뒤 바로 키보드로 움직일 수 있게
 });
 
 // 채팅 받기
