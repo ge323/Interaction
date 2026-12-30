@@ -36,10 +36,10 @@ function getHandSpeed(now){
 // 날렸으면 true, 쌓거나 땅에 놓는 거면 false
 function tryThrow(ball, time){
     const hand = getHandSpeed(time);
-    if(ball.y >= groundY - ball.radius - 1) return false; // 들지 않았으면 그냥 놓기
+    if(!ball.ammo && ball.y >= groundY - ball.radius - 1) return false; // 들지 않았으면 그냥 놓기
 
-    const isOver = balls.some(function(other){ // 쌓을 수 있는 눈덩이 위에 있나?
-        return other !== ball && !other.fly && !other.holder && !isCovered(other)
+    const isOver = !ball.ammo && balls.some(function(other){ // 쌓을 수 있는 눈덩이 위에 있나?
+        return other !== ball && !other.ammo && !other.fly && !other.holder && !isCovered(other)
             && Math.abs(ball.x - other.x) < other.radius && ball.y < other.y;
     });
     if(isOver && hand.speed < 1.5) return false; // 쌓기
@@ -49,7 +49,7 @@ function tryThrow(ball, time){
     startFly(ball, limit(hand.vx), limit(hand.vy) - Math.min(2, hand.speed * 3), me.id);
 
     if(room) room.send({ type: "broadcast", event: "throw", payload: {
-        ball: packBall(ball), vx: ball.fly.vx, vy: ball.fly.vy, by: me.id
+        ball: packBall(ball), vx: ball.fly.vx, vy: ball.fly.vy, by: me.id, ammo: ball.ammo
     } });
     return true;
 }
@@ -68,6 +68,7 @@ function onThrow(message){
     if(!ball) return;
     ball.x = data.ball.x;
     ball.y = data.ball.y;
+    ball.ammo = data.ammo;
     startFly(ball, data.vx, data.vy, data.by);
 }
 
@@ -77,6 +78,7 @@ function moveFlying(){
         const fly = ball.fly;
         if(!fly) continue;
 
+        const beforeY = ball.y;
         fly.age++;
         fly.vy += 0.35; // 중력
         ball.x += fly.vx;
@@ -90,8 +92,16 @@ function moveFlying(){
 
         if(fly.by === me.id && checkHit(ball)) continue; // 맞았는지는 던진 사람이 판단
 
+        // 섬에 부딪히거나, 섬에서 만든 눈덩이가 땅에 떨어지면 부서지기
+        const isDown = ball.y >= groundY - ball.radius;
+        if(ball.ammo && (hitsPlatform(ball, beforeY) || isDown)){
+            breakOne(ball, fly.vx < 0 ? 1 : -1);
+            if(fly.by === me.id) removeSaved([ball.id]);
+            continue;
+        }
+
         // 땅에 떨어지면 다시 굴릴 수 있는 눈덩이로
-        if(ball.y >= groundY - ball.radius){
+        if(isDown){
             ball.y = groundY - ball.radius;
             ball.fly = null;
             if(fly.by === me.id){
@@ -115,7 +125,7 @@ function checkHit(ball){
     const fly = ball.fly;
 
     for(const id in others){
-        if(others[id].goal === null || !isTouchingPlayer(ball, others[id])) continue;
+        if(others[id].goal === null || others[id].zone !== me.zone || !isTouchingPlayer(ball, others[id])) continue;
         const data = { ball: ball.id, who: id, dir: fly.vx < 0 ? -1 : 1 };
         room.send({ type: "broadcast", event: "hit", payload: data });
         removeSaved([ball.id]);
@@ -123,9 +133,9 @@ function checkHit(ball){
         return true;
     }
 
-    if(fly.age <= 6 || Math.abs(fly.vx) < 4) return false; // 살살 놓은 건 눈사람을 안 부숨
+    if(ball.ammo || fly.age <= 6 || Math.abs(fly.vx) < 4) return false; // 살살 놓은 건 눈사람을 안 부숨
     const hit = balls.find(function(other){
-        return other !== ball && other !== held && !other.fly && !other.holder
+        return other !== ball && other !== held && !other.ammo && !other.fly && !other.holder
             && Math.hypot(ball.x - other.x, ball.y - other.y) < (ball.radius + other.radius) * 0.9;
     });
     if(!hit) return false;

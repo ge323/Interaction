@@ -5,6 +5,8 @@ const me = {
     x: 600, dir: 1, pose: "walk", step: 0,
     chat: "", chatTime: -9999,
     ballX: 600,
+    zone: "village", // 지금 있는 동네
+    floor: 0, king: 0, // 밟고 있는 바닥의 높이, 꼭대기에 있은 시간
     y: 0, vy: 0, jumps: 0, // 점프 높이, 속도, 점프한 횟수
     hitTime: -9999, knock: 0 // 눈에 맞은 시각, 밀리는 속도
 };
@@ -15,7 +17,7 @@ const others = {}; // 다른 사람들 (번호: 캐릭터)
 function drawCharacter(c, who, x, y, scale){
     const col = who.colors;
     const swing = Math.sin(who.step) * 5; // 걸을 때 다리 흔들기
-    const pose = who.y < 0 ? "lift" : who.pose; // 공중에서는 팔 들기
+    const pose = who.y < who.floor - 1 ? "lift" : who.pose; // 공중에서는 팔 들기
 
     // 들고 있는 눈덩이가 클수록 0 → 1로 힘들어짐
     const load = who.load || 0;
@@ -176,6 +178,9 @@ window.addEventListener("keydown", function(event){
         event.preventDefault(); // 버튼이 눌리거나 화면이 움직이는 것 막기
         jump();
     }
+    if(["ArrowDown", "KeyS"].includes(event.code) && me.y === me.floor && me.floor < 0){
+        me.y += 3; // 발판 아래로 내려가기
+    }
     keys[event.code] = true;
 });
 
@@ -189,22 +194,26 @@ window.addEventListener("blur", function(){ // 다른 창으로 가면 멈추기
 
 // 거리를 클릭하면 다시 마우스를 따라가기
 window.addEventListener("mousedown", function(event){
-    if(event.target.id === "snow") useKeys = false;
+    if(event.target.id === "snow" && !isArena()) useKeys = false;
 });
 
 // ----- 점프 -----
 function jump(){
-    if(me.y < 0 || held) return; // 공중이거나 눈덩이를 잡고 있으면 못 뛰기
+    if(me.y < me.floor || (held && !isArena())) return; // 공중이거나 눈덩이를 잡고 있으면 못 뛰기
     me.vy = -7;
     me.jumps++;
     sendMove(null); // 바로 알리기
 }
 
 function applyGravity(who){
+    const feet = who.y;
     who.y += who.vy;
     who.vy += 0.35; // 중력
-    if(who.y >= 0){ // 땅에 닿으면 멈추기
-        who.y = 0;
+    if(who === me) me.floor = findFloor(me.x, feet); // 다른 사람의 바닥은 서버로 받아요
+
+    if(who.vy >= 0 && who.y >= who.floor){ // 바닥에 닿으면 멈추기
+        const isFar = who.y - who.floor > 12;
+        who.y = isFar ? who.y + (who.floor - who.y) * 0.3 : who.floor;
         who.vy = 0;
     }
 }
@@ -212,7 +221,7 @@ function applyGravity(who){
 // ----- 움직이기 -----
 // 점프해서 눈사람에 부딪히면 부수기 (걸을 때는 그냥 지나가요)
 function checkJumpHit(beforeX){
-    if(me.y >= 0 || held) return; // 땅에 있으면 끝
+    if(isArena() || me.y >= me.floor || held) return; // 바닥에 있으면 끝
 
     for(const ball of [...balls]){
         if(ball.below || ball.fly || !isCovered(ball)) continue; // 2단 이상만
@@ -220,7 +229,9 @@ function checkJumpHit(beforeX){
         const range = ball.radius + 10;
         const wasOut = Math.abs(beforeX - ball.x) >= range; // 방금 전에는 밖에 있었고
         const isIn = Math.abs(me.x - ball.x) < range;       // 지금은 닿았으면
-        if(wasOut && isIn){
+        const top = getStack(ball)[0]; // 눈사람 머리보다 높이 있으면 안 닿음
+        const isLow = groundY + me.y > top.y - top.radius;
+        if(wasOut && isIn && isLow){
             smashSnowman(ball, me.x > beforeX ? 1 : -1);
             return;
         }
@@ -232,6 +243,7 @@ function moveMe(){
     let goal = mouseX;
     let speed = 5;
 
+    if(isArena()) goal = me.x; // 결투장에서는 마우스를 따라가지 않기
     if(useKeys){
         goal = me.x;
         if(keys.ArrowLeft || keys.KeyA) goal -= 50;
@@ -241,7 +253,9 @@ function moveMe(){
     if(held){
         const onGround = held.y >= groundY - held.radius - 1;
         me.pose = onGround ? "push" : "lift";
-        if(onGround){
+        if(isArena()){
+            me.pose = "lift"; // 결투장에서는 눈덩이를 들고도 자유롭게 움직이기
+        }else if(onGround){
             // 마우스가 가는 쪽의 반대편에서 밀기
             if(Math.abs(mouseX - held.x) > 1 || Math.abs(held.x - me.ballX) > 1){
                 me.dir = held.x >= me.ballX ? 1 : -1;
@@ -251,7 +265,7 @@ function moveMe(){
             goal = held.radius >= 18 ? held.x : held.x - me.dir * 10; // 크면 바로 밑에서 받치기
         }
         me.ballX = held.x;
-        speed = 40; // 눈덩이를 놓치지 않게 빠르게
+        if(!isArena()) speed = 40; // 눈덩이를 놓치지 않게 빠르게
     }else{
         me.pose = "walk";
         me.ballX = mouseX;
@@ -273,6 +287,9 @@ function moveMe(){
     me.x = Math.max(15, Math.min(canvas.width - 15, me.x));
     applyGravity(me);
     checkJumpHit(beforeX);
+    countKing();
+    keepNear();
+    checkEdge();
 }
 
 function moveOthers(){
@@ -304,9 +321,10 @@ function drawPlayers(){
     me.load = getLoad(me.id);
     for(const id in others){
         others[id].load = getLoad(id);
-        if(others[id].goal !== null) drawPlayer(others[id], others[id].name);
+        if(others[id].goal !== null && others[id].zone === me.zone) drawPlayer(others[id], others[id].name);
     }
     drawPlayer(me, myName);
+    drawZoneIntro();
 }
 
 function drawPlayer(who, name){
@@ -323,6 +341,12 @@ function drawPlayer(who, name){
     ctx.strokeText(name, who.x, groundY - 83 + who.y); // 이름표는 머리 위에
     ctx.fillText(name, who.x, groundY - 83 + who.y);
 
+    if(who.king > 0){ // 꼭대기를 차지한 사람
+        ctx.fillStyle = "#ffd93d";
+        const crown = `👑 ${who.king}초`;
+        ctx.strokeText(crown, who.x, groundY - 105 + who.y);
+        ctx.fillText(crown, who.x, groundY - 105 + who.y);
+    }
     if(performance.now() - who.hitTime < 1000){ // 맞은 순간 표시
         ctx.fillStyle = "#ffd93d";
         ctx.font = "20px Jua, sans-serif";
@@ -342,7 +366,7 @@ function drawChat(who){
     w += 24;
     const h = rows.length * 20 + 12;
     const x = Math.max(w / 2 + 4, Math.min(canvas.width - w / 2 - 4, who.x));
-    const bottom = groundY - 102 + who.y;
+    const bottom = groundY - (who.king > 0 ? 122 : 102) + who.y;
 
     ctx.fillStyle = "#fff3c4";
     ctx.beginPath();
@@ -366,7 +390,7 @@ setInterval(function(){
 // ball: 같이 보낼 눈덩이 (없으면 null)
 function sendMove(ball){
     if(!room || !myName) return;
-    const data = { id: me.id, x: Math.round(me.x), dir: me.dir, pose: me.pose, jumps: me.jumps };
+    const data = { id: me.id, x: Math.round(me.x), dir: me.dir, pose: me.pose, jumps: me.jumps, floor: me.floor, king: me.king, zone: me.zone };
     if(ball) data.ball = packBall(ball);
     const text = JSON.stringify(data);
     if(text === lastSent) return;
@@ -382,7 +406,16 @@ function onMove(message){
     if(!who) return;
     if(who.goal === null) who.x = data.x; // 처음 위치는 바로 이동
     else if(data.jumps !== who.jumps) who.vy = -7; // 점프 횟수가 늘었으면 뛰기
+    if(who.goal === null) who.y = data.floor || 0;
     who.jumps = data.jumps;
+    who.floor = data.floor || 0;
+    if(data.zone && data.zone !== who.zone){ // 동네를 옮겼으면 바로 이동시키기
+        who.zone = data.zone;
+        who.x = data.x;
+        who.y = who.floor;
+        showPlayers();
+    }
+    who.king = Number(data.king) || 0;
     who.goal = data.x;
     who.dir = data.dir < 0 ? -1 : 1;
     who.pose = data.pose;
@@ -402,7 +435,7 @@ function syncPlayers(state){
             name: String(info.name).slice(0, 10),
             colors: { ...me.colors, ...info.colors },
             x: 600, goal: null, dir: 1, pose: "walk", step: 0, chat: "", chatTime: -9999,
-            y: 0, vy: 0, jumps: 0, hitTime: -9999, knock: 0
+            zone: "village", floor: 0, king: 0, y: 0, vy: 0, jumps: 0, hitTime: -9999, knock: 0
         };
     }
     lastSent = ""; // 새로 온 사람에게 내 위치 다시 알려주기

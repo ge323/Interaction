@@ -374,6 +374,8 @@ function draw(){
     ctx.setTransform(1, 0, 0, 1, 0, skyTop); // 늘어난 하늘만큼 아래로 옮겨 그리기
     ctx.clearRect(0, -skyTop, canvas.width, canvas.height);
 
+    if(isArena()) drawArenaSky();
+
     // 길
     ctx.fillStyle = "#dfe9f5";
     ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
@@ -385,19 +387,22 @@ function draw(){
     }
 
     // 눈더미(쌓이는 눈)
-    for(let i = 0; i < snowHeight.length; i++){
+    for(let i = 0; i < snowHeight.length && !isArena(); i++){
        ctx.fillRect(i, groundY - snowHeight[i], 1, snowHeight[i]);
     } 
 
     ctx.strokeStyle = "#b8cbe0";
+    if(isArena()) drawIsland(); // 얼음섬
+    drawSign(); // 팻말
+
     // 첫 번째: 눈덩이 그리기
     for(const ball of balls){
-        drawBall(ball);
+        if(isVisible(ball)) drawBall(ball);
     }
 
     // 두 번째: 표정과 꾸밈
     for(const ball of balls){
-        if(ball.below && !isCovered(ball)){
+        if(isVisible(ball) && ball.below && !isCovered(ball)){
             drawDecorations(ball);
             drawSnowman(ball);
         }
@@ -419,7 +424,7 @@ function isCovered(ball){
 
 function findHit(x, y){
     for(const other of balls){
-        if(other === held) continue;
+        if(other === held || other.ammo) continue;
 
         const distance = Math.hypot(x - other.x, y - other.y);
         const isTouching = distance < held.radius + other.radius;
@@ -464,9 +469,10 @@ function breakOne(ball, side){
     const end = Math.min(canvas.width - 1, Math.floor(Math.max(ball.x, far)));
     const each = (ball.radius - 8) * 50 / (end - start + 1);
 
-    for(let i = start; i <= end; i++){
+    for(let i = start; i <= end && !ball.ammo; i++){
         snowHeight[i] += each;
     }
+    if(!isVisible(ball)) return; // 다른 동네의 눈 조각은 안 그리기
 
     for(let i = 0; i < 20; i++){
         pieces.push({
@@ -536,7 +542,7 @@ function wrapText(text, maxWidth){
 }
 
 function drawBubble(){
-    if(!talker || performance.now() - talkTime > 5000) return; // 5초 동안 보이기
+    if(isArena() || !talker || performance.now() - talkTime > 5000) return; // 5초 동안 보이기
     if(!balls.includes(talker) || !talker.below || isCovered(talker)) return;
 
     ctx.save();
@@ -584,6 +590,12 @@ canvas.addEventListener("mousedown", function(event){
     const my = toWorld(event).y;
     let touched = false;
 
+    if(myName && clickSign(mx, my)) return; // 팻말을 누르면 이동
+    if(isArena()){ // 결투장에서는 바로 던질 눈덩이 만들기
+        grabOnIsland(mx, my, event.timeStamp);
+        return;
+    }
+
     for(const ball of balls){
         const distance = Math.hypot(mx - ball.x, my - ball.y);
         if(distance <= ball.radius){
@@ -612,6 +624,12 @@ canvas.addEventListener("mousemove", function(event){
 
     const mx = toWorld(event).x;
     const newY = toWorld(event).y - grabY;
+    if(held.ammo){ // 결투장 눈덩이는 굴리지 않고 들기만
+        held.x = mx;
+        held.y = newY;
+        keepNear();
+        return;
+    }
     let nextX = mx;
     const speed = Math.abs(mx - lastX) / Math.max(1, event.timeStamp - lastTime);
     lastX = mx;
@@ -676,7 +694,7 @@ window.addEventListener("mouseup", function(event){
     let target = null;
     if(held.y < groundY - held.radius){
         for(const other of balls){
-            if(other === held || other.holder || other.fly || isCovered(other)) continue;
+            if(other === held || other.holder || other.fly || other.ammo || isCovered(other)) continue;
             
             const isNear = Math.abs(held.x - other.x) < other.radius;
             const isAbove = held.y < other.y;

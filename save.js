@@ -7,6 +7,7 @@ async function saveStack(ball){
     const rows = getStack(ball).map(function(part){
         const data = packBall(part);
         delete data.holder; // 누가 잡았는지는 저장하지 않기
+        delete data.ammo;
         data.updated_at = new Date().toISOString();
         return data;
     });

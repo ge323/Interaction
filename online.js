@@ -34,7 +34,9 @@ function showPlayers(){
 
     for(const key in state){
         const item = document.createElement("li");
-        item.textContent = state[key][0].name + (key === me.id ? " (나)" : "");
+        const who = key === me.id ? me : others[key];
+        const isFighting = who && who.zone === "arena";
+        item.textContent = state[key][0].name + (key === me.id ? " (나)" : "") + (isFighting ? " ⚔️" : "");
         list.append(item);
     }
     syncPlayers(state); // 캐릭터도 맞추기

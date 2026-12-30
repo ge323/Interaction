@@ -14,7 +14,8 @@ function packBall(ball){
         y: Math.round(ball.y),
         radius: Math.round(ball.radius * 10) / 10,
         below: ball.below ? ball.below.id : null, // 밑에 있는 눈덩이의 번호
-        holder: ball === held ? me.id : ball.holder
+        holder: ball === held ? me.id : ball.holder,
+        ammo: Boolean(ball.ammo) // 결투장 눈덩이인가?
     };
 }
 
@@ -33,6 +34,7 @@ function applyBall(data){
         balls.push(ball);
     }
     ball.goal = { x: data.x, y: data.y, radius: data.radius };
+    ball.ammo = Boolean(data.ammo);
     ball.holder = data.holder;
     ball.below = findBall(data.below);
 }
@@ -135,9 +137,13 @@ function onWorld(message){
 
 // 눈덩이를 잡은 채 나간 사람이 있으면 내려놓기
 function dropBalls(id){
-    for(const ball of balls){
+    for(const ball of [...balls]){
         if(ball.holder !== id) continue;
         ball.holder = null;
+        if(ball.ammo){ // 결투장 눈덩이는 그냥 없애기
+            balls.splice(balls.indexOf(ball), 1);
+            continue;
+        }
         ball.goal = { x: ball.x, y: groundY - ball.radius, radius: ball.radius };
     }
 }
