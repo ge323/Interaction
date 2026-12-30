@@ -130,7 +130,7 @@ function createBall(x){
     for(let i = 0; i < 14; i++){
         specks.push({
             angle: Math.random() * Math.PI * 2,
-            dist: Math.random() * 0.75,
+            dist: Math.sqrt(Math.random()) * 0.8,
             size: 0.06 + Math.random() * 0.08
         });
     }
@@ -158,7 +158,7 @@ function drawBall(ball){
     drawCircle(0,0,r*0.95);
     drawBumps(ball, 0);
 
-    ctx.fillStyle = "#c3d4e6";
+    ctx.fillStyle = ball === held ? "#c3d4e6" : "#e9f0f8"; // 잡고 있으면 진하게
     for(const speck of ball.specks){
         drawCircle(Math.cos(speck.angle) * r * speck.dist, Math.sin(speck.angle) * r *speck.dist, r * speck.size);
     }
