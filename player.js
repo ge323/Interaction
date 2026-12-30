@@ -17,17 +17,25 @@ function drawCharacter(c, who, x, y, scale){
     const swing = Math.sin(who.step) * 5; // 걸을 때 다리 흔들기
     const pose = who.y < 0 ? "lift" : who.pose; // 공중에서는 팔 들기
 
+    // 들고 있는 눈덩이가 클수록 0 → 1로 힘들어짐
+    const load = who.load || 0;
+    const strain = pose === "lift" ? Math.max(0, Math.min(1, (load - 18) / 22)) : 0;
+    const isHeavy = strain > 0.4;
+    const shake = Math.sin(performance.now() / 25) * strain; // 부들부들
+
     c.save();
-    c.translate(x, y);
+    c.translate(x + shake, y);
     c.scale(scale * who.dir, scale); // dir이 -1이면 왼쪽 보기
     c.lineCap = "round";
 
     // 신발
     c.fillStyle = col.boots;
     c.beginPath();
-    c.roundRect(-10 + swing, -10, 11, 10, 4);
-    c.roundRect(0 - swing, -10, 11, 10, 4);
+    c.roundRect(-10 + swing - strain * 5, -10, 11, 10, 4); // 무거우면 다리 벌리기
+    c.roundRect(0 - swing + strain * 5, -10, 11, 10, 4);
     c.fill();
+
+    c.translate(0, strain * 6); // 무거우면 무릎 굽히기
 
     // 옷
     c.fillStyle = col.coat;
@@ -40,9 +48,16 @@ function drawCharacter(c, who, x, y, scale){
     for(const width of [9, 7]){ // 어두운 테두리 다음에 옷 색
         c.lineWidth = width;
         c.beginPath();
+        if(load >= 18 && pose === "lift"){ // 두 팔로 들기
+            c.moveTo(-8, -30); c.lineTo(-20, -44); c.lineTo(-16, -68);
+            c.moveTo(8, -30); c.lineTo(20, -44); c.lineTo(16, -68);
+            c.stroke();
+            c.strokeStyle = col.coat;
+            continue;
+        }
         c.moveTo(1, -29);
         if(pose === "push") c.lineTo(17, -31);
-        else if(pose === "lift") c.lineTo(12, -60);
+        else if(pose === "lift"){ c.lineTo(19, -43); c.lineTo(16, -67); } // 한 팔로 들기
         else c.lineTo(4 - swing * 0.8, -17);
         c.stroke();
         c.strokeStyle = col.coat;
@@ -55,7 +70,7 @@ function drawCharacter(c, who, x, y, scale){
     c.fill();
     const isHit = performance.now() - who.hitTime < 2000;
     c.fillStyle = "#2b2b2b";
-    if(isHit){ // 눈에 맞으면 질끈 감은 눈
+    if(isHit || isHeavy){ // 맞거나 무거우면 질끈 감은 눈
         c.strokeStyle = "#2b2b2b";
         c.lineWidth = 1.5;
         c.beginPath();
@@ -88,6 +103,15 @@ function drawCharacter(c, who, x, y, scale){
     c.roundRect(-15, -58, 30, 6, 3);
     c.arc(0, -71, 4.5, 0, Math.PI * 2);
     c.fill();
+
+    if(isHeavy){ // 땀방울
+        const drop = (performance.now() / 500) % 1; // 0 → 1 반복
+        c.fillStyle = `rgba(120, 190, 240, ${1 - drop})`;
+        c.beginPath();
+        c.arc(-17 - drop * 8, -58 - drop * 8, 2.5, 0, Math.PI * 2);
+        c.arc(18 + drop * 8, -56 - drop * 8, 2, 0, Math.PI * 2);
+        c.fill();
+    }
 
     if(isHit){ // 머리와 어깨에 쌓인 눈
         c.fillStyle = "#fff";
@@ -224,7 +248,7 @@ function moveMe(){
             }
             goal = held.x - me.dir * (held.radius + 14);
         }else{
-            goal = held.x - me.dir * 10;
+            goal = held.radius >= 18 ? held.x : held.x - me.dir * 10; // 크면 바로 밑에서 받치기
         }
         me.ballX = held.x;
         speed = 40; // 눈덩이를 놓치지 않게 빠르게
@@ -264,6 +288,12 @@ function moveOthers(){
 }
 
 // ----- 화면에 그리기 -----
+// 이 사람이 들고 있는 눈덩이의 크기 (없으면 0)
+function getLoad(id){
+    const ball = id === me.id ? held : balls.find(function(item){ return item.holder === id; });
+    return ball ? ball.radius : 0;
+}
+
 function drawPlayers(){
     if(!myName) return; // 입장 전에는 안 그리기
     moveMe();
@@ -271,7 +301,9 @@ function drawPlayers(){
     moveBalls();
     moveFlying();
 
+    me.load = getLoad(me.id);
     for(const id in others){
+        others[id].load = getLoad(id);
         if(others[id].goal !== null) drawPlayer(others[id], others[id].name);
     }
     drawPlayer(me, myName);
