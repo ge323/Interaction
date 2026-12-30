@@ -5,7 +5,8 @@ const me = {
     x: 600, dir: 1, pose: "walk", step: 0,
     chat: "", chatTime: -9999,
     ballX: 600,
-    y: 0, vy: 0, jumps: 0 // 점프 높이, 속도, 점프한 횟수
+    y: 0, vy: 0, jumps: 0, // 점프 높이, 속도, 점프한 횟수
+    hitTime: -9999, knock: 0 // 눈에 맞은 시각, 밀리는 속도
 };
 const others = {}; // 다른 사람들 (번호: 캐릭터)
 
@@ -52,11 +53,21 @@ function drawCharacter(c, who, x, y, scale){
     c.beginPath();
     c.arc(0, -50, 14, 0, Math.PI * 2);
     c.fill();
+    const isHit = performance.now() - who.hitTime < 2000;
     c.fillStyle = "#2b2b2b";
-    c.beginPath();
-    c.arc(4, -49, 1.7, 0, Math.PI * 2);
-    c.arc(10, -49, 1.7, 0, Math.PI * 2);
-    c.fill();
+    if(isHit){ // 눈에 맞으면 질끈 감은 눈
+        c.strokeStyle = "#2b2b2b";
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(2, -51); c.lineTo(5, -49); c.lineTo(2, -47);
+        c.moveTo(12, -51); c.lineTo(9, -49); c.lineTo(12, -47);
+        c.stroke();
+    }else{
+        c.beginPath();
+        c.arc(4, -49, 1.7, 0, Math.PI * 2);
+        c.arc(10, -49, 1.7, 0, Math.PI * 2);
+        c.fill();
+    }
     c.fillStyle = "rgba(255, 120, 120, 0.45)";
     c.beginPath();
     c.arc(1, -44, 2.6, 0, Math.PI * 2);
@@ -77,6 +88,15 @@ function drawCharacter(c, who, x, y, scale){
     c.roundRect(-15, -58, 30, 6, 3);
     c.arc(0, -71, 4.5, 0, Math.PI * 2);
     c.fill();
+
+    if(isHit){ // 머리와 어깨에 쌓인 눈
+        c.fillStyle = "#fff";
+        for(const [sx, sy, size] of [[-8, -66, 6], [0, -70, 7], [8, -66, 6], [-11, -35, 5], [10, -34, 4]]){
+            c.beginPath();
+            c.arc(sx, sy, size, 0, Math.PI * 2);
+            c.fill();
+        }
+    }
 
     c.restore();
 }
@@ -189,6 +209,10 @@ function moveMe(){
         me.ballX = mouseX;
     }
 
+    if(performance.now() - me.hitTime < 700) goal = me.x; // 맞으면 잠깐 못 움직이기
+    me.x += me.knock;
+    me.knock *= 0.9;
+
     const gap = goal - me.x;
     if(Math.abs(gap) > (held ? 1 : 12)){
         const move = Math.sign(gap) * Math.min(speed, Math.abs(gap));
@@ -220,6 +244,7 @@ function drawPlayers(){
     moveMe();
     moveOthers();
     moveBalls();
+    moveFlying();
 
     for(const id in others){
         if(others[id].goal !== null) drawPlayer(others[id], others[id].name);
@@ -309,7 +334,7 @@ function syncPlayers(state){
             name: String(info.name).slice(0, 10),
             colors: { ...me.colors, ...info.colors },
             x: 600, goal: null, dir: 1, pose: "walk", step: 0, chat: "", chatTime: -9999,
-            y: 0, vy: 0, jumps: 0
+            y: 0, vy: 0, jumps: 0, hitTime: -9999, knock: 0
         };
     }
     lastSent = ""; // 새로 온 사람에게 내 위치 다시 알려주기

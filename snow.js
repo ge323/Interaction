@@ -457,6 +457,7 @@ function getStack(ball){
 // 눈덩이 하나 부수기 (side: 눈이 튀는 방향)
 function breakOne(ball, side){
     balls.splice(balls.indexOf(ball), 1);
+    brokenIds.add(ball.id); // 부서진 번호 기억하기
 
     const far = ball.x + side * ball.radius * 3;
     const start = Math.max(0, Math.floor(Math.min(ball.x, far)));
@@ -587,7 +588,7 @@ canvas.addEventListener("mousedown", function(event){
         const distance = Math.hypot(mx - ball.x, my - ball.y);
         if(distance <= ball.radius){
             touched = true;
-            if(!isCovered(ball) && !ball.holder) held = ball; // 남이 잡은 건 못 잡기
+            if(!isCovered(ball) && !ball.holder && !ball.fly) held = ball; // 남이 잡은 건 못 잡기
         }
     }
 
@@ -662,13 +663,20 @@ canvas.addEventListener("mousemove", function(event){
     }
 });
 
-window.addEventListener("mouseup", function(){
+window.addEventListener("mouseup", function(event){
     if(!held) return;
+
+    // 휘두르며 놓으면 던지기
+    const thrown = held;
+    if(tryThrow(thrown, event.timeStamp)){
+        held = null;
+        return;
+    }
     
     let target = null;
     if(held.y < groundY - held.radius){
         for(const other of balls){
-            if(other === held || other.holder || isCovered(other)) continue;
+            if(other === held || other.holder || other.fly || isCovered(other)) continue;
             
             const isNear = Math.abs(held.x - other.x) < other.radius;
             const isAbove = held.y < other.y;

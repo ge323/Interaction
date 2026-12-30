@@ -13,6 +13,8 @@ function joinRoom(){
     room.on("broadcast", { event: "break" }, onBreak);   // 부서짐
     room.on("broadcast", { event: "hello" }, onHello);   // 새로 온 사람
     room.on("broadcast", { event: "world" }, onWorld);   // 지금까지의 거리
+    room.on("broadcast", { event: "throw" }, onThrow);   // 던지기
+    room.on("broadcast", { event: "hit" }, onHit);       // 맞음
 
     room.subscribe(function(status){
         console.log("연결 상태:", status);
