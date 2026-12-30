@@ -672,6 +672,23 @@ window.addEventListener("mouseup", function(){
 });
 
 
+// 닉네임 입력하고 입장하기
+const nameForm = document.getElementById("nameForm");
+const nameInput = document.getElementById("nameInput");
+let myName = "";
+
+nameInput.value = localStorage.getItem("name") || ""; // 지난번 닉네임 불러오기
+
+nameForm.addEventListener("submit", function(event){
+    event.preventDefault();               // 새로고침 막기
+    myName = nameInput.value.trim();      // 앞뒤 공백 없애기
+    if(!myName) return;
+
+    localStorage.setItem("name", myName); // 브라우저에 저장
+    nameForm.style.display = "none";      // 입력창 숨기기
+    joinRoom();                           // 거리에 입장 (online.js)
+});
+
 // 계산하고 그리기 반복
 function loop(){
     update();
