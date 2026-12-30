@@ -30,14 +30,31 @@ function drawCharacter(c, who, x, y, scale){
     c.scale(scale * who.dir, scale); // dir이 -1이면 왼쪽 보기
     c.lineCap = "round";
 
-    // 신발
-    c.fillStyle = col.boots;
-    c.beginPath();
-    c.roundRect(-10 + swing - strain * 5, -10, 11, 10, 4); // 무거우면 다리 벌리기
-    c.roundRect(0 - swing + strain * 5, -10, 11, 10, 4);
-    c.fill();
+    const isSitting = pose === "sit" || pose === "bench";
+    if(isSitting){ // 앉은 다리와 신발
+        const hip = pose === "bench" ? -19 : -5;
+        c.strokeStyle = "#3b4a6b";
+        c.lineWidth = 9;
+        c.beginPath();
+        c.moveTo(-2, hip);
+        c.lineTo(11, hip);
+        if(pose === "bench") c.lineTo(12, -8);
+        c.stroke();
+        c.fillStyle = col.boots;
+        c.beginPath();
+        c.roundRect(pose === "bench" ? 7 : 10, -11, 12, 11, 4);
+        c.fill();
+        c.translate(0, pose === "bench" ? -7 : 7);
+    }else{
+        // 신발
+        c.fillStyle = col.boots;
+        c.beginPath();
+        c.roundRect(-10 + swing - strain * 5, -10, 11, 10, 4); // 무거우면 다리 벌리기
+        c.roundRect(0 - swing + strain * 5, -10, 11, 10, 4);
+        c.fill();
 
-    c.translate(0, strain * 6); // 무거우면 무릎 굽히기
+        c.translate(0, strain * 6); // 무거우면 무릎 굽히기
+    }
 
     // 옷
     c.fillStyle = col.coat;
@@ -183,6 +200,10 @@ window.addEventListener("keydown", function(event){
         if(clingBall) letGo(); // 매달린 손 놓기
         else me.y += 3;        // 발판 아래로 내려가기
     }
+    if(event.code === "KeyC" && !event.repeat){ // 앉기, 다시 누르면 일어나기
+        if(me.sitting) standUp();
+        else sitDown();
+    }
     keys[event.code] = true;
 });
 
@@ -201,6 +222,7 @@ window.addEventListener("mousedown", function(event){
 
 // ----- 점프 -----
 function jump(){
+    standUp();
     if(clingBall){ // 매달려 있으면 위로 오르기
         climbUp();
         return;
@@ -245,6 +267,8 @@ function checkJumpHit(beforeX){
 }
 
 function moveMe(){
+    if(staySitting()) return; // 앉아 있는 동안
+
     const beforeX = me.x;
     let goal = mouseX;
     let speed = 5;

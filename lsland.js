@@ -68,28 +68,6 @@ function drawIsland(){
 
     drawPine(290, groundY - 163, 1.1);
     drawPine(910, groundY - 163, 1.1);
-    // drawFlag(135, "#ffd166");
-    // drawFlag(1065, "#ff8fab");
-}
-
-function drawFlag(x, color){
-    const top = groundY - 220;
-    const wave = Math.sin(performance.now() / 300) * 3;
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.strokeStyle = "#8a6a4a";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(x, top);
-    ctx.lineTo(x, top - 62);
-    ctx.stroke();
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(x + 1, top - 62);
-    ctx.quadraticCurveTo(x + 16, top - 60 + wave, x + 30, top - 52 + wave);
-    ctx.quadraticCurveTo(x + 16, top - 46 + wave, x + 1, top - 42);
-    ctx.fill();
-    ctx.restore();
 }
 
 function drawPlatform(p){

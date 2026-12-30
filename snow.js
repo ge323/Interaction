@@ -394,6 +394,7 @@ function draw(){
     ctx.strokeStyle = "#b8cbe0";
     if(isArena()) drawIsland(); // 얼음섬
     drawSign(); // 팻말
+    drawCamp(); // 모닥불과 의자
 
     // 첫 번째: 눈덩이 그리기
     for(const ball of balls){
@@ -591,6 +592,7 @@ canvas.addEventListener("mousedown", function(event){
     let touched = false;
 
     if(myName && clickSign(mx, my)) return; // 팻말을 누르면 이동
+    if(myName && clickBench(mx, my)) return; // 통나무를 누르면 앉기
     if(isArena()){
         // 내 캐릭터 근처를 누르면 던질 눈덩이, 바닥의 눈이나 눈덩이를 누르면 굴리기
         const isHigh = me.floor < 0 || me.y < 0;
@@ -757,6 +759,7 @@ nameForm.addEventListener("submit", function(event){
     nameForm.style.display = "none";      // 입력창 숨기기
     chatForm.style.display = "flex";      // 채팅창 보이기
     joinRoom();                           // 거리에 입장 (online.js)
+    zoneTime = performance.now();         // 동네 이름과 조작법 보여주기
 });
 
 // 계산하고 그리기 반복

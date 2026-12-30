@@ -23,6 +23,7 @@ function swapSnow(zone){
 function changeZone(zone, x){
     if(held) return; // 눈덩이를 든 채로는 이동 불가
     letGo();
+    standUp();
     swapSnow(zone);
     me.zone = zone;
     me.x = x;
@@ -131,12 +132,12 @@ function drawZoneIntro(){
         const title = isArena() ? "얼음섬 결투장" : "눈사람 마을";
         ctx.strokeText(title, canvas.width / 2, 60);
         ctx.fillText(title, canvas.width / 2, 60);
-        if(isArena()){
-            const help = "← → 이동   스페이스 점프·오르기   ↓ 내려가기   내 캐릭터를 누르고 휘둘러 던지기   바닥 눈은 굴리기";
-            ctx.font = "17px Jua, sans-serif";
-            ctx.strokeText(help, canvas.width / 2, 92);
-            ctx.fillText(help, canvas.width / 2, 92);
-        }
+        const help = !isArena()
+            ? "바닥 눈을 굴려 눈사람 만들기   스페이스 점프   C 앉기"
+            : "← → 이동   스페이스 점프·오르기   ↓ 내려가기   내 캐릭터를 누르고 휘둘러 던지기   바닥 눈은 굴리기   C 앉기";
+        ctx.font = "17px Jua, sans-serif";
+        ctx.strokeText(help, canvas.width / 2, 92);
+        ctx.fillText(help, canvas.width / 2, 92);
     }
     ctx.restore();
 }
