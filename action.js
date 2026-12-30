@@ -123,6 +123,8 @@ function lieDown(){
         showHint("땅에 서 있을 때 누울 수 있어요");
         return;
     }
+    me.seatX = me.x;
+    stopWalk();
     me.sitting = true; // 앉기와 같은 방식이라 staySitting()이 알아서 일으켜줘요
     me.pose = "angel";
     me.step = 0;
@@ -199,6 +201,12 @@ function showHint(text){
 }
 
 function drawHint(){
+    // 노릇노릇하게 익은 동안 먹으라고 알려주기
+    const roastTime = performance.now() - me.roastStart;
+    if(me.roastStart && roastTime > ROAST_GOOD && roastTime < ROAST_BURN){
+        showHint("지금이야! 4를 눌러서 먹기");
+    }
+
     if(performance.now() - hintTime > 3500) return;
     ctx.save();
     ctx.font = "18px Jua, sans-serif";

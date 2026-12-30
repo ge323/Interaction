@@ -22,6 +22,7 @@ function swapSnow(zone){
 
 function changeZone(zone, x){
     if(held) return; // 눈덩이를 든 채로는 이동 불가
+    startSlide(zone === "arena" ? 1 : -1); // 지금 화면을 찍어두고 옆으로 밀기 시작
     letGo();
     standUp();
     swapSnow(zone);
@@ -33,27 +34,101 @@ function changeZone(zone, x){
     me.knock = 0;
     pieces.length = 0;
     zoneTime = performance.now();
-    if(zone === "arena") useKeys = true; // 결투장은 키보드로 움직이기
+    restMouseX = mouseX; // 마우스를 움직이기 전까지는 마우스를 따라가지 않기 (walk.js)
     sendMove(null);
     if(room) showPlayers();
+    draw(); // 새 동네를 바로 옆에 이어 그려서, 바뀌는 순간 깜빡이지 않게
 }
 
-// 키보드로 화면 끝까지 걸어가면 옆 동네로
+// ----- 화면 끝까지 걸어가면 옆 동네로 -----
+let edgeTime = 0; // 화면 끝에 도착한 시각
+
 function checkEdge(){
-    if(!useKeys) return;
-    const goRight = keys.ArrowRight || keys.KeyD;
-    const goLeft = keys.ArrowLeft || keys.KeyA;
-    if(!isArena() && goRight && me.x >= canvas.width - 16) changeZone("arena", 40);
-    else if(isArena() && goLeft && me.x <= 16) changeZone("village", canvas.width - 40);
+    const width = canvas.width;
+    const isAtEdge = isArena() ? me.x <= 32 : me.x >= width - 32;
+    if(!isAtEdge || isSliding()){
+        edgeTime = 0;
+        return;
+    }
+
+    // 정말 넘어가려는 건가?
+    const byKey = useKeys && (isArena() ? keys.ArrowLeft || keys.KeyA : keys.ArrowRight || keys.KeyD);
+    const byWalk = walkGoal !== null && (isArena() ? walkGoal < 0 : walkGoal > width);
+    const byMouse = !useKeys && isMouseInside && walkGoal === null && restMouseX === null
+        && (isArena() ? mouseX < 30 : mouseX > width - 30);
+    if(!byKey && !byWalk && !byMouse){
+        edgeTime = 0;
+        return;
+    }
+    if(held){
+        if(byKey) showHint("눈덩이를 내려놓으면 옆 동네로 갈 수 있어요");
+        return;
+    }
+
+    // 마우스로는 실수로 넘어가지 않게 0.4초 머물러야 이동
+    if(!edgeTime) edgeTime = performance.now();
+    if(byMouse && performance.now() - edgeTime < 400) return;
+    edgeTime = 0;
+
+    // 두 동네가 나란히 붙어 있는 것처럼, 바로 옆 화면 바깥에서 걸어 들어오기
+    if(isArena()){
+        changeZone("village", width + 16);
+        walkTo(width - 70, 5);
+    }else{
+        changeZone("arena", -16);
+        walkTo(70, 5);
+    }
 }
 
-// 팻말을 눌러도 이동
+// 팻말을 누르면 화면 끝까지 걸어가기 (순간이동하지 않아요)
 function clickSign(mx, my){
     const x = isArena() ? 75 : canvas.width - 75;
     if(Math.abs(mx - x) > 62 || my < groundY - 92 || my > groundY - 48) return false;
-    if(isArena()) changeZone("village", canvas.width - 140);
-    else changeZone("arena", 140);
+    standUp();
+    walkTo(isArena() ? -40 : canvas.width + 40, 8);
     return true;
+}
+
+// ----- 옆으로 이어지는 화면 -----
+// 떠나는 동네를 사진으로 찍어두고, 새 동네와 나란히 붙여서 함께 밀어요
+const SLIDE_TIME = 1100;
+const oldScene = document.createElement("canvas"); // 떠나는 동네의 사진
+let slideStart = -9999;
+let slideDir = 1; // 1: 오른쪽 동네로, -1: 왼쪽 동네로
+let slideX = 0;   // 이번 화면에서 밀린 거리 (두 그림이 같은 값을 써야 틈이 안 생겨요)
+
+function isSliding(){
+    return performance.now() - slideStart < SLIDE_TIME;
+}
+
+function startSlide(dir){
+    // 나를 뺀 화면을 그려서 찍기 (나는 새 화면에서 계속 걸어요)
+    draw();
+    for(const id in others){
+        if(others[id].goal !== null && others[id].zone === me.zone) drawPlayer(others[id], others[id].name);
+    }
+    oldScene.width = canvas.width;
+    oldScene.height = canvas.height;
+    oldScene.getContext("2d").drawImage(canvas, 0, 0);
+    slideDir = dir;
+    slideStart = performance.now();
+}
+
+// 새 동네를 얼마나 옆에 그릴지. 한 화면만큼 떨어진 곳에서 0까지 다가와요
+function getSlideX(){
+    slideX = 0;
+    if(!isSliding()) return slideX;
+    const move = (performance.now() - slideStart) / SLIDE_TIME;             // 0 → 1
+    const ease = move < 0.5 ? 2 * move * move : 1 - 2 * (1 - move) ** 2;    // 천천히 시작해서 천천히 멈추기
+    slideX = Math.round(slideDir * canvas.width * (1 - ease));
+    return slideX;
+}
+
+// 떠나는 동네의 사진을 새 동네 바로 옆에 붙여 그리기
+function drawSlide(){
+    if(slideX === 0) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(oldScene, slideX - slideDir * canvas.width, 0);
 }
 
 // ----- 그리기 (복붙용) -----
@@ -112,17 +187,21 @@ function drawArenaSky(){
             ctx.fill();
         }
     }
+
+    // 마을과 이어지는 왼쪽 끝은 마을 하늘색으로 자연스럽게 섞기
+    const blend = ctx.createLinearGradient(0, 0, 350, 0);
+    blend.addColorStop(0, "rgba(27, 42, 73, 1)");
+    blend.addColorStop(1, "rgba(27, 42, 73, 0)");
+    ctx.fillStyle = blend;
+    ctx.fillRect(0, -skyTop, 350, canvas.height);
 }
 
-// 동네를 옮길 때 화면을 부드럽게 바꾸고, 결투장 조작법 알려주기
+// 동네 이름과 조작법 알려주기
 function drawZoneIntro(){
     const passed = performance.now() - zoneTime;
     ctx.save();
-    if(passed < 500){
-        ctx.fillStyle = `rgba(255, 255, 255, ${1 - passed / 500})`;
-        ctx.fillRect(0, -skyTop, canvas.width, canvas.height);
-    }
-    if(passed < 6000){
+    if(passed > 900 && passed < 7000){ // 화면이 다 이어진 다음 서서히 나타나기
+        ctx.globalAlpha = Math.min(1, (passed - 900) / 500, (7000 - passed) / 700);
         ctx.textAlign = "center";
         ctx.lineJoin = "round";
         ctx.lineWidth = 5;
@@ -134,7 +213,7 @@ function drawZoneIntro(){
         ctx.fillText(title, canvas.width / 2, 60 - skyTop);
         const help = !isArena()
             ? "바닥 눈을 굴려 눈사람 만들기   스페이스 점프   C 앉기   숫자 1~5 행동   M 소리"
-            : "← → 이동   스페이스 점프·오르기   ↓ 내려가기   내 캐릭터를 누르고 휘둘러 던지기   바닥 눈은 굴리기   C 앉기";
+            : "마우스나 ← → 이동   스페이스 점프·오르기   ↓ 내려가기   내 캐릭터를 누르고 휘둘러 던지기   바닥 눈은 굴리기   C 앉기";
         ctx.font = "17px Jua, sans-serif";
         ctx.strokeText(help, canvas.width / 2, 92 - skyTop);
         ctx.fillText(help, canvas.width / 2, 92 - skyTop);

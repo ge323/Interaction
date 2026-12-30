@@ -32,14 +32,15 @@ function sitDown(){
     if(held || clingBall || me.y !== me.floor) return; // 공중이거나 바쁘면 못 앉기
     const seat = findSeat(me.x);
     me.pose = seat === null ? "sit" : "bench"; // 의자가 가까우면 의자에, 아니면 바닥에
-    if(seat === null && isTaken(me.x)) me.x = 315; // 의자가 꽉 찼으면 옆 바닥에 앉기
+    me.seatX = seat === null ? me.x : seat;       // 여기로 부드럽게 옮겨 앉기
+    if(seat === null && isTaken(me.x)) me.seatX = 315; // 의자가 꽉 찼으면 옆 바닥에 앉기
     if(seat !== null){
-        me.x = seat;
         me.dir = seat < FIRE_X ? 1 : -1; // 모닥불 쪽 보기
     }
     if(isArena() && me.floor < -200 && Math.abs(me.x - 168) < 60) me.dir = me.x < 168 ? 1 : -1; // 섬의 모닥불 보기
     if(!isArena() && Math.abs(me.x - FIRE_X) < 180) me.dir = me.x < FIRE_X ? 1 : -1; // 바닥에 앉아도 불 보기
     me.sitting = true;
+    stopWalk();
     me.step = 0;
 }
 
@@ -52,11 +53,12 @@ function staySitting(){
     if(!me.sitting) return false;
     const isMoving = useKeys && (keys.ArrowLeft || keys.ArrowRight || keys.KeyA || keys.KeyD);
     const isHit = performance.now() - me.hitTime < 200;
+    me.x += (me.seatX - me.x) * 0.2;
     applyGravity(me);
     if(isMoving || isHit || held || me.y !== me.floor) standUp();
 
     // 둘이 동시에 같은 자리에 앉았으면, 번호가 뒤인 사람이 옆으로 옮기기
-    const rival = me.sitting && me.pose === "bench" ? isTaken(me.x) : null;
+    const rival = me.sitting && me.pose === "bench" ? isTaken(me.seatX) : null;
     if(rival && rival < me.id){
         standUp();
         sitDown(); // 빈자리가 있으면 의자에, 없으면 바닥에
@@ -80,8 +82,8 @@ function clickBench(mx, my){
         showHint("자리가 다 찼어요. C를 누르면 바닥에 앉을 수 있어요");
         return true;
     }
-    me.x = seat;
-    sitDown();
+    if(Math.abs(seat - me.x) < 20) sitDown();
+    else walkTo(seat, 8, sitDown); // 걸어가서 앉기
     return true;
 }
 

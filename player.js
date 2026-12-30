@@ -259,15 +259,7 @@ function moveMe(){
     if(staySitting()) return; // 앉아 있는 동안
 
     const beforeX = me.x;
-    let goal = mouseX;
-    let speed = 5;
-
-    if(isArena()) goal = me.x; // 결투장에서는 마우스를 따라가지 않기
-    if(useKeys){
-        goal = me.x;
-        if(keys.ArrowLeft || keys.KeyA) goal -= 50;
-        if(keys.ArrowRight || keys.KeyD) goal += 50;
-    }
+    let { x: goal, speed: speed } = chooseGoal(); // 어디로, 얼마나 빨리 (walk.js)
 
     if(held){
         const onGround = held.y >= groundY - held.radius - 1;
@@ -284,7 +276,7 @@ function moveMe(){
             goal = held.radius >= 18 ? held.x : held.x - me.dir * 10; // 크면 바로 밑에서 받치기
         }
         me.ballX = held.x;
-        if(!held.ammo) speed = 40; // 눈덩이를 놓치지 않게 빠르게
+        if(!held.ammo) speed = Math.max(6, Math.abs(goal - me.x) * 0.3); // 멀수록 빠르게, 하지만 순간이동은 안 하게
     }else{
         me.pose = "walk";
         me.ballX = mouseX;
@@ -308,7 +300,9 @@ function moveMe(){
     }else{
         me.step = 0;
     }
-    me.x = Math.max(15, Math.min(canvas.width - 15, me.x));
+    // 화면 끝에서 멈추기. 옆 동네에서 막 걸어 들어올 때는 바깥에서 시작할 수 있어요
+    me.x = Math.max(Math.min(15, beforeX), Math.min(Math.max(canvas.width - 15, beforeX), me.x));
+    checkArrival(); // 누른 곳에 도착했나? (walk.js)
     applyGravity(me);
     checkJumpHit(beforeX);
     tryCling();

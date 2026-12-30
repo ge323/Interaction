@@ -87,6 +87,11 @@ function toWorld(event){
 canvas.addEventListener("mousemove", function(event){
     mouseX = toWorld(event).x;
     mouseY = toWorld(event).y;
+    isMouseInside = true;
+});
+
+canvas.addEventListener("mouseleave", function(){
+    isMouseInside = false; // 창 밖으로 나가면 옆 동네로 넘어가지 않게
 });
 
 // 눈송이 100개 생성
@@ -371,8 +376,9 @@ function drawDecorations(head){
 
 // 회면 그리기
 function draw(){
-    ctx.setTransform(1, 0, 0, 1, 0, skyTop); // 늘어난 하늘만큼 아래로 옮겨 그리기
-    ctx.clearRect(0, -skyTop, canvas.width, canvas.height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(1, 0, 0, 1, getSlideX(), skyTop); // 늘어난 하늘만큼 아래로, 동네를 옮기는 중이면 옆으로
 
     if(isArena()) drawArenaSky();
     drawWishes();       // 별이 된 소원 (nature.js)
@@ -590,13 +596,20 @@ function updatePieces(){
 }
 
 canvas.addEventListener("mousedown", function(event){
+    if(!myName) return; // 입장하기 전
     const mx = toWorld(event).x;
     const my = toWorld(event).y;
+
+    if(clickPenguin(mx, my)) return; // 펭귄 쓰다듬기 (penguin.js)
+    if(clickSign(mx, my)) return;    // 팻말 쪽으로 걸어가기 (zone.js)
+    if(clickBench(mx, my)) return;   // 통나무에 가서 앉기 (camp.js)
+    pressStreet(mx, my, event.timeStamp); // 가까우면 눈 집기, 멀면 걸어가기 (walk.js)
+});
+
+// 손이 닿는 곳의 눈이나 눈덩이 집기
+function grabSnow(mx, my, time){
     let touched = false;
 
-    if(myName && clickPenguin(mx, my)) return; // 펭귄 쓰다듬기 (penguin.js)
-    if(myName && clickSign(mx, my)) return; // 팻말을 누르면 이동
-    if(myName && clickBench(mx, my)) return; // 통나무를 누르면 앉기
     if(isArena()){
         // 내 캐릭터 근처를 누르면 던질 눈덩이, 바닥의 눈이나 눈덩이를 누르면 굴리기
         const isHigh = me.floor < 0 || me.y < 0;
@@ -605,7 +618,7 @@ canvas.addEventListener("mousedown", function(event){
             return isSteady(ball) && Math.hypot(mx - ball.x, my - ball.y) <= ball.radius;
         });
         if(isHigh || (!onSnow && !onBall)){
-            grabOnIsland(mx, my, event.timeStamp);
+            grabOnIsland(mx, my, time);
             return;
         }
     }
@@ -629,9 +642,9 @@ canvas.addEventListener("mousedown", function(event){
         held.below = null;
         grabY = my - held.y;
         lastX = mx;
-        lastTime = event.timeStamp;
+        lastTime = time;
     }
-});
+}
 
 // 눈 잡고 굴리기
 canvas.addEventListener("mousemove", function(event){
@@ -778,6 +791,7 @@ function loop(){
         draw();
         drawPlayers();
         drawBubble();
+        drawSlide(); // 동네를 옮길 때 옆으로 밀리는 화면 (zone.js)
     }catch(error){
         showError(error);
     }
