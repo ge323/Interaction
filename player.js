@@ -180,6 +180,21 @@ function applyGravity(who){
 }
 
 // ----- 움직이기 -----
+// 이 위치로 가면 부딪히는 눈사람 찾기 (맨 아래 눈덩이를 돌려줘요)
+function findSnowman(nextX){
+    for(const ball of balls){
+        if(ball.below || ball.fly || !isCovered(ball)) continue; // 2단 이상만
+
+        const isTouching = Math.abs(nextX - ball.x) < ball.radius + 10;
+        const isCloser = Math.abs(nextX - ball.x) < Math.abs(me.x - ball.x);
+        const isInside = Math.abs(me.x - ball.x) < ball.radius + 4; // 이미 겹쳐 있으면 빠져나오게 두기
+        if(isTouching && isCloser && !isInside) return ball;
+    }
+    return null;
+}
+
+let pushCount = 0; // 눈사람을 밀고 있는 시간
+
 function moveMe(){
     let goal = mouseX;
     let speed = 5;
@@ -215,12 +230,26 @@ function moveMe(){
 
     const gap = goal - me.x;
     if(Math.abs(gap) > (held ? 1 : 12)){
-        const move = Math.sign(gap) * Math.min(speed, Math.abs(gap));
+        let move = Math.sign(gap) * Math.min(speed, Math.abs(gap));
+
+        const wall = held ? null : findSnowman(me.x + move); // 눈덩이를 잡았을 땐 지나가기
+        if(wall){
+            if(useKeys){ // 키보드로 계속 밀면 부서짐
+                me.pose = "push";
+                me.step += 0.2;
+                pushCount++;
+                if(pushCount >= 30) smashSnowman(wall, Math.sign(move)); // 약 0.5초
+            }
+            move = 0;
+        }else{
+            pushCount = 0;
+        }
         me.x += move;
         me.step += Math.min(0.35, Math.abs(move) * 0.07);
         if(!held) me.dir = Math.sign(gap);
     }else{
         me.step = 0;
+        pushCount = 0;
     }
     me.x = Math.max(15, Math.min(canvas.width - 15, me.x));
     applyGravity(me);

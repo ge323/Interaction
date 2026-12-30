@@ -726,6 +726,7 @@ nameForm.addEventListener("submit", function(event){
     if(!myName) return;
 
     localStorage.setItem("name", myName); // 브라우저에 저장
+    nameInput.blur();                     // 입력칸에서 빠져나와 키보드로 움직이기
     nameForm.style.display = "none";      // 입력창 숨기기
     chatForm.style.display = "flex";      // 채팅창 보이기
     joinRoom();                           // 거리에 입장 (online.js)

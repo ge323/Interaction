@@ -15,6 +15,7 @@ function joinRoom(){
     room.on("broadcast", { event: "world" }, onWorld);   // 지금까지의 거리
     room.on("broadcast", { event: "throw" }, onThrow);   // 던지기
     room.on("broadcast", { event: "hit" }, onHit);       // 맞음
+    room.on("broadcast", { event: "smash" }, onSmash);   // 밀어서 부수기
 
     room.subscribe(function(status){
         console.log("연결 상태:", status);

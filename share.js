@@ -79,6 +79,26 @@ function onBreak(message){
     breakAll(ball, hit);
 }
 
+// ----- 몸으로 밀어서 부수기 -----
+function smashSnowman(base, side){
+    const parts = getStack(base);
+    if(room) room.send({ type: "broadcast", event: "smash", payload: { id: base.id, side: side } });
+    removeSaved(parts.map(function(part){ return part.id; }));
+    showSmash(base, side);
+}
+
+function showSmash(base, side){
+    for(const part of getStack(base)) breakOne(part, side);
+    if(!balls.includes(held)) held = null;
+    shockTime = performance.now();
+    speak(shockLines);
+}
+
+function onSmash(message){
+    const base = findBall(message.payload.id);
+    if(base) showSmash(base, message.payload.side < 0 ? -1 : 1);
+}
+
 // ----- 늦게 들어온 사람에게 거리 보여주기 -----
 function askWorld(turn){
     if(gotWorld || turn > 3) return;
