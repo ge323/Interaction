@@ -157,28 +157,39 @@ function drawBall(ball){
     ctx.translate(ball.x, ball.y);
     ctx.rotate(ball.angle);
 
-    ctx.fillStyle = "#c3d3e6";
+    ctx.fillStyle = "#d5e0ec";
     drawBumps(ball, 1);
 
     ctx.fillStyle = "#fff";
     drawCircle(0,0,r*0.95);
     drawBumps(ball, 0);
 
-    ctx.fillStyle = ball === held ? "#c3d4e6" : "#e9f0f8"; // 잡고 있으면 진하게
-    for(const speck of ball.specks){
-        drawCircle(Math.cos(speck.angle) * r * speck.dist, Math.sin(speck.angle) * r *speck.dist, r * speck.size);
-    }
     ctx.restore();
 
+    // 표면의 눈 뭉치: 위치는 돌고, 그림자는 항상 오른쪽 아래
+    const dark = ball === held ? 0.32 : 0.12; // 굴릴 때 더 진하게
+    for(const speck of ball.specks){
+        const angle = speck.angle + ball.angle;
+        const x = ball.x + Math.cos(angle) * r * speck.dist;
+        const y = ball.y + Math.sin(angle) * r * speck.dist;
+        const size = r * speck.size * 1.3;
+
+        ctx.fillStyle = `rgba(130, 160, 200, ${dark})`;
+        drawCircle(x + size * 0.25, y + size * 0.25, size); // 그림자
+        ctx.fillStyle = "#fbfdff";
+        drawCircle(x, y, size);                             // 눈 뭉치
+    }
+
+    // 눈덩이 전체의 그림자 (빛은 왼쪽 위에서)
     const shade = ctx.createRadialGradient(
-        ball.x - r * 0.3, ball.y - r * 0.3, r * 0.2,
-        ball.x, ball.y, r
+        ball.x - r * 0.35, ball.y - r * 0.4, r * 0.3,
+        ball.x - r * 0.1, ball.y - r * 0.1, r * 1.15
     );
-    shade.addColorStop(0, "rgba(140, 165, 200, 0)");
-    shade.addColorStop(0.8, "rgba(140, 165, 200, 0.2)");
-    shade.addColorStop(1, "rgba(140, 165, 200, 0.1)");
+    shade.addColorStop(0, "rgba(130, 160, 200, 0)");
+    shade.addColorStop(0.6, "rgba(130, 160, 200, 0.06)");
+    shade.addColorStop(1, "rgba(130, 160, 200, 0.38)");
     ctx.fillStyle = shade;
-    drawCircle(ball.x, ball.y, r);
+    drawCircle(ball.x, ball.y, r * 0.97);
 }
 
 // 눈사람 꾸미기
