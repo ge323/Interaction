@@ -4,7 +4,8 @@ const me = {
     colors: { hat: "#e85d5d", face: "#ffe0c7", scarf: "#ffd166", coat: "#4d8fd6", boots: "#5b4636" },
     x: 600, dir: 1, pose: "walk", step: 0,
     chat: "", chatTime: -9999,
-    ballX: 600
+    ballX: 600,
+    y: 0, vy: 0, jumps: 0 // 점프 높이, 속도, 점프한 횟수
 };
 const others = {}; // 다른 사람들 (번호: 캐릭터)
 
@@ -13,6 +14,7 @@ const others = {}; // 다른 사람들 (번호: 캐릭터)
 function drawCharacter(c, who, x, y, scale){
     const col = who.colors;
     const swing = Math.sin(who.step) * 5; // 걸을 때 다리 흔들기
+    const pose = who.y < 0 ? "lift" : who.pose; // 공중에서는 팔 들기
 
     c.save();
     c.translate(x, y);
@@ -38,8 +40,8 @@ function drawCharacter(c, who, x, y, scale){
         c.lineWidth = width;
         c.beginPath();
         c.moveTo(1, -29);
-        if(who.pose === "push") c.lineTo(17, -31);
-        else if(who.pose === "lift") c.lineTo(12, -60);
+        if(pose === "push") c.lineTo(17, -31);
+        else if(pose === "lift") c.lineTo(12, -60);
         else c.lineTo(4 - swing * 0.8, -17);
         c.stroke();
         c.strokeStyle = col.coat;
@@ -108,10 +110,65 @@ paint.addEventListener("click", function(event){
     drawPaint();
 });
 
+// ----- 키보드 -----
+const keys = {};      // 지금 누르고 있는 키
+let useKeys = false;  // 키보드로 움직이는 중인가?
+
+window.addEventListener("keydown", function(event){
+    if(!myName || event.target.tagName === "INPUT") return; // 글자를 칠 때는 무시
+
+    if(event.code === "Enter"){ // 엔터를 누르면 바로 채팅
+        event.preventDefault();
+        chatInput.focus();
+    }
+    if(["ArrowLeft", "ArrowRight", "KeyA", "KeyD"].includes(event.code)) useKeys = true;
+    if(["Space", "ArrowUp", "KeyW"].includes(event.code)){
+        event.preventDefault(); // 버튼이 눌리거나 화면이 움직이는 것 막기
+        jump();
+    }
+    keys[event.code] = true;
+});
+
+window.addEventListener("keyup", function(event){
+    keys[event.code] = false;
+});
+
+window.addEventListener("blur", function(){ // 다른 창으로 가면 멈추기
+    for(const code in keys) keys[code] = false;
+});
+
+// 거리를 클릭하면 다시 마우스를 따라가기
+window.addEventListener("mousedown", function(event){
+    if(event.target.id === "snow") useKeys = false;
+});
+
+// ----- 점프 -----
+function jump(){
+    if(me.y < 0 || held) return; // 공중이거나 눈덩이를 잡고 있으면 못 뛰기
+    me.vy = -7;
+    me.jumps++;
+    sendMove(null); // 바로 알리기
+}
+
+function applyGravity(who){
+    who.y += who.vy;
+    who.vy += 0.35; // 중력
+    if(who.y >= 0){ // 땅에 닿으면 멈추기
+        who.y = 0;
+        who.vy = 0;
+    }
+}
+
 // ----- 움직이기 -----
 function moveMe(){
     let goal = mouseX;
     let speed = 5;
+
+    if(useKeys){
+        goal = me.x;
+        if(keys.ArrowLeft || keys.KeyA) goal -= 50;
+        if(keys.ArrowRight || keys.KeyD) goal += 50;
+    }
 
     if(held){
         const onGround = held.y >= groundY - held.radius - 1;
@@ -142,11 +199,13 @@ function moveMe(){
         me.step = 0;
     }
     me.x = Math.max(15, Math.min(canvas.width - 15, me.x));
+    applyGravity(me);
 }
 
 function moveOthers(){
     for(const id in others){
         const who = others[id];
+        applyGravity(who);
         if(who.goal === null) continue; // 아직 위치를 모름
         const gap = who.goal - who.x;
         who.x += gap * 0.12; // 목표까지 부드럽게 따라가기
@@ -169,7 +228,7 @@ function drawPlayers(){
 }
 
 function drawPlayer(who, name){
-    drawCharacter(ctx, who, who.x, groundY + 6, 1);
+    drawCharacter(ctx, who, who.x, groundY + 6 + who.y, 1);
 
     ctx.save();
     ctx.font = "15px Jua, sans-serif";
@@ -190,7 +249,7 @@ function drawChat(who){
     w += 24;
     const h = rows.length * 20 + 12;
     const x = Math.max(w / 2 + 4, Math.min(canvas.width - w / 2 - 4, who.x));
-    const bottom = groundY - 82;
+    const bottom = groundY - 82 + who.y;
 
     ctx.fillStyle = "#fff3c4";
     ctx.beginPath();
@@ -214,7 +273,7 @@ setInterval(function(){
 // ball: 같이 보낼 눈덩이 (없으면 null)
 function sendMove(ball){
     if(!room || !myName) return;
-    const data = { id: me.id, x: Math.round(me.x), dir: me.dir, pose: me.pose };
+    const data = { id: me.id, x: Math.round(me.x), dir: me.dir, pose: me.pose, jumps: me.jumps };
     if(ball) data.ball = packBall(ball);
     const text = JSON.stringify(data);
     if(text === lastSent) return;
@@ -229,6 +288,8 @@ function onMove(message){
     const who = others[data.id];
     if(!who) return;
     if(who.goal === null) who.x = data.x; // 처음 위치는 바로 이동
+    else if(data.jumps !== who.jumps) who.vy = -7; // 점프 횟수가 늘었으면 뛰기
+    who.jumps = data.jumps;
     who.goal = data.x;
     who.dir = data.dir < 0 ? -1 : 1;
     who.pose = data.pose;
@@ -247,7 +308,8 @@ function syncPlayers(state){
         others[id] = {
             name: String(info.name).slice(0, 10),
             colors: { ...me.colors, ...info.colors },
-            x: 600, goal: null, dir: 1, pose: "walk", step: 0, chat: "", chatTime: -9999
+            x: 600, goal: null, dir: 1, pose: "walk", step: 0, chat: "", chatTime: -9999,
+            y: 0, vy: 0, jumps: 0
         };
     }
     lastSent = ""; // 새로 온 사람에게 내 위치 다시 알려주기
@@ -266,6 +328,7 @@ chatForm.addEventListener("submit", function(event){
     me.chatTime = performance.now();
     room.send({ type: "broadcast", event: "chat", payload: { id: me.id, text: text } });
     chatInput.value = "";
+    chatInput.blur(); // 보낸 뒤 바로 키보드로 움직일 수 있게
 });
 
 // 채팅 받기
