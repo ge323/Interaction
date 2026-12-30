@@ -10,10 +10,16 @@ function joinRoom(){
     room.on("presence", { event: "sync" }, showPlayers); // 출석부
     room.on("broadcast", { event: "move" }, onMove);     // 움직임
     room.on("broadcast", { event: "chat" }, onChat);     // 채팅
+    room.on("broadcast", { event: "break" }, onBreak);   // 부서짐
+    room.on("broadcast", { event: "hello" }, onHello);   // 새로 온 사람
+    room.on("broadcast", { event: "world" }, onWorld);   // 지금까지의 거리
 
     room.subscribe(function(status){
         console.log("연결 상태:", status);
-        if(status === "SUBSCRIBED") room.track({ name: myName, colors: me.colors });
+        if(status !== "SUBSCRIBED") return;
+        room.track({ name: myName, colors: me.colors });
+        loadStreet(); // 저장된 눈사람 불러오기
+        askWorld(0);
     });
 }
 
@@ -25,7 +31,7 @@ function showPlayers(){
 
     for(const key in state){
         const item = document.createElement("li");
-        item.textContent = state[key][0].name;
+        item.textContent = state[key][0].name + (key === me.id ? " (나)" : "");
         list.append(item);
     }
     syncPlayers(state); // 캐릭터도 맞추기

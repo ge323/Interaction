@@ -1,6 +1,16 @@
 const canvas = document.getElementById("snow");
 const ctx = canvas.getContext("2d");
-const groundY = canvas.height - 100; // 바닥에서 100px 위가 길
+const groundY = 500; // 길의 높이 (모두 같아야 해요)
+let skyTop = 0;      // 창이 길면 하늘을 이만큼 더 그리기
+
+// 창 모양에 맞춰 하늘 높이 늘리기
+function fitSky(){
+    const height = canvas.width * window.innerHeight / window.innerWidth;
+    canvas.height = Math.max(600, Math.round(height));
+    skyTop = canvas.height - 600;
+}
+fitSky();
+window.addEventListener("resize", fitSky);
 
 const snowHeight = new Array(canvas.width).fill(0);
 
@@ -71,7 +81,7 @@ let talkTime = 0;  // 말을 시작한 시각
 // 화면에서의 마우스 위치를 거리 안의 위치로 바꾸기
 function toWorld(event){
     const scale = canvas.width / canvas.clientWidth;
-    return { x: event.offsetX * scale, y: event.offsetY * scale };
+    return { x: event.offsetX * scale, y: event.offsetY * scale - skyTop };
 }
 
 canvas.addEventListener("mousemove", function(event){
@@ -84,7 +94,7 @@ const flakes = [];
 for(let i = 0; i < canvas.width / 4; i++){
     flakes.push({
         x: Math.random() * canvas.width,
-        y: Math.random() * groundY,
+        y: Math.random() * (groundY + skyTop) - skyTop,
         size: 1+Math.random() * 2,
         speed: 0.5 + Math.random() * 1.5
     });
@@ -102,7 +112,7 @@ function update(){
                 if(snowHeight[i] < 40) snowHeight[i] += 0.5;
             }
 
-            flake.y = 0;
+            flake.y = -skyTop; // 하늘 맨 위에서 다시 시작
             flake.x = Math.random() * canvas.width;
         }
     }
@@ -361,7 +371,8 @@ function drawDecorations(head){
 
 // 회면 그리기
 function draw(){
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(1, 0, 0, 1, 0, skyTop); // 늘어난 하늘만큼 아래로 옮겨 그리기
+    ctx.clearRect(0, -skyTop, canvas.width, canvas.height);
 
     // 길
     ctx.fillStyle = "#dfe9f5";
