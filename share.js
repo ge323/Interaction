@@ -15,7 +15,8 @@ function packBall(ball){
         radius: Math.round(ball.radius * 10) / 10,
         below: ball.below ? ball.below.id : null, // 밑에 있는 눈덩이의 번호
         holder: ball === held ? me.id : ball.holder,
-        ammo: Boolean(ball.ammo) // 결투장 눈덩이인가?
+        ammo: Boolean(ball.ammo), // 던지기용 눈덩이인가?
+        zone: ball.zone           // 어느 동네에 있나
     };
 }
 
@@ -35,6 +36,7 @@ function applyBall(data){
     }
     ball.goal = { x: data.x, y: data.y, radius: data.radius };
     ball.ammo = Boolean(data.ammo);
+    ball.zone = data.zone || "village";
     ball.holder = data.holder;
     ball.below = findBall(data.below);
 }
@@ -54,7 +56,7 @@ function moveBalls(){
             ball.angle += (ball.x - beforeX) / ball.radius;
             const start = Math.max(0, Math.floor(Math.min(beforeX, ball.x)));
             const end = Math.min(canvas.width - 1, Math.floor(Math.max(beforeX, ball.x)));
-            for(let i = start; i <= end; i++) snowHeight[i] = 0;
+            for(let i = start; i <= end && isVisible(ball); i++) snowHeight[i] = 0;
         }
     }
 }
@@ -82,23 +84,27 @@ function onBreak(message){
 }
 
 // ----- 몸으로 밀어서 부수기 -----
-function smashSnowman(base, side){
-    const parts = getStack(base);
-    if(room) room.send({ type: "broadcast", event: "smash", payload: { id: base.id, side: side } });
+// onlyOne이 true면 그 눈덩이 하나만 부수기
+function smashSnowman(base, side, onlyOne){
+    const parts = onlyOne ? [base] : getStack(base);
+    if(room) room.send({ type: "broadcast", event: "smash", payload: { id: base.id, side: side, onlyOne: Boolean(onlyOne) } });
     removeSaved(parts.map(function(part){ return part.id; }));
-    showSmash(base, side);
+    showSmash(base, side, onlyOne);
 }
 
-function showSmash(base, side){
-    for(const part of getStack(base)) breakOne(part, side);
+function showSmash(base, side, onlyOne){
+    const parts = onlyOne ? [base] : getStack(base);
+    for(const part of parts) breakOne(part, side);
     if(!balls.includes(held)) held = null;
+    if(!isVisible(base)) return;
     shockTime = performance.now();
     speak(shockLines);
 }
 
 function onSmash(message){
-    const base = findBall(message.payload.id);
-    if(base) showSmash(base, message.payload.side < 0 ? -1 : 1);
+    const data = message.payload;
+    const base = findBall(data.id);
+    if(base) showSmash(base, data.side < 0 ? -1 : 1, data.onlyOne);
 }
 
 // ----- 늦게 들어온 사람에게 거리 보여주기 -----
@@ -115,7 +121,8 @@ function onHello(message){
     if(ids[data.turn % ids.length] !== me.id) return;
 
     const snow = [];
-    for(let i = 0; i < snowHeight.length; i += 10) snow.push(Math.round(snowHeight[i]));
+    const village = isArena() ? savedSnow.village : snowHeight; // 새로 온 사람은 마을에서 시작
+    for(let i = 0; i < village.length; i += 10) snow.push(Math.round(village[i]));
 
     room.send({ type: "broadcast", event: "world", payload: {
         to: data.id, balls: balls.map(packBall), snow: snow

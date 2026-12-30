@@ -6,7 +6,7 @@ const me = {
     chat: "", chatTime: -9999,
     ballX: 600,
     zone: "village", // 지금 있는 동네
-    floor: 0, king: 0, // 밟고 있는 바닥의 높이, 꼭대기에 있은 시간
+    floor: 0, side: -1, // 밟고 있는 바닥의 높이, 매달린 쪽
     y: 0, vy: 0, jumps: 0, // 점프 높이, 속도, 점프한 횟수
     hitTime: -9999, knock: 0 // 눈에 맞은 시각, 밀리는 속도
 };
@@ -59,6 +59,7 @@ function drawCharacter(c, who, x, y, scale){
         }
         c.moveTo(1, -29);
         if(pose === "push") c.lineTo(17, -31);
+        else if(pose === "cling") c.lineTo(18, -45); // 매달리기
         else if(pose === "lift"){ c.lineTo(19, -43); c.lineTo(16, -67); } // 한 팔로 들기
         else c.lineTo(4 - swing * 0.8, -17);
         c.stroke();
@@ -178,8 +179,9 @@ window.addEventListener("keydown", function(event){
         event.preventDefault(); // 버튼이 눌리거나 화면이 움직이는 것 막기
         jump();
     }
-    if(["ArrowDown", "KeyS"].includes(event.code) && me.y === me.floor && me.floor < 0){
-        me.y += 3; // 발판 아래로 내려가기
+    if(["ArrowDown", "KeyS"].includes(event.code) && me.floor < 0 && Math.abs(me.y - me.floor) < 3){
+        if(clingBall) letGo(); // 매달린 손 놓기
+        else me.y += 3;        // 발판 아래로 내려가기
     }
     keys[event.code] = true;
 });
@@ -199,7 +201,11 @@ window.addEventListener("mousedown", function(event){
 
 // ----- 점프 -----
 function jump(){
-    if(me.y < me.floor || (held && !isArena())) return; // 공중이거나 눈덩이를 잡고 있으면 못 뛰기
+    if(clingBall){ // 매달려 있으면 위로 오르기
+        climbUp();
+        return;
+    }
+    if(me.y < me.floor || (held && !held.ammo)) return; // 공중이거나 눈덩이를 잡고 있으면 못 뛰기
     me.vy = -7;
     me.jumps++;
     sendMove(null); // 바로 알리기
@@ -253,7 +259,7 @@ function moveMe(){
     if(held){
         const onGround = held.y >= groundY - held.radius - 1;
         me.pose = onGround ? "push" : "lift";
-        if(isArena()){
+        if(held.ammo){
             me.pose = "lift"; // 결투장에서는 눈덩이를 들고도 자유롭게 움직이기
         }else if(onGround){
             // 마우스가 가는 쪽의 반대편에서 밀기
@@ -265,7 +271,7 @@ function moveMe(){
             goal = held.radius >= 18 ? held.x : held.x - me.dir * 10; // 크면 바로 밑에서 받치기
         }
         me.ballX = held.x;
-        if(!isArena()) speed = 40; // 눈덩이를 놓치지 않게 빠르게
+        if(!held.ammo) speed = 40; // 눈덩이를 놓치지 않게 빠르게
     }else{
         me.pose = "walk";
         me.ballX = mouseX;
@@ -274,6 +280,11 @@ function moveMe(){
     if(performance.now() - me.hitTime < 700) goal = me.x; // 맞으면 잠깐 못 움직이기
     me.x += me.knock;
     me.knock *= 0.9;
+
+    if(moveCling()){ // 눈사람에 매달려 있는 동안
+        keepNear();
+        return;
+    }
 
     const gap = goal - me.x;
     if(Math.abs(gap) > (held ? 1 : 12)){
@@ -287,7 +298,8 @@ function moveMe(){
     me.x = Math.max(15, Math.min(canvas.width - 15, me.x));
     applyGravity(me);
     checkJumpHit(beforeX);
-    countKing();
+    tryCling();
+    checkWeakFloor();
     keepNear();
     checkEdge();
 }
@@ -341,12 +353,6 @@ function drawPlayer(who, name){
     ctx.strokeText(name, who.x, groundY - 83 + who.y); // 이름표는 머리 위에
     ctx.fillText(name, who.x, groundY - 83 + who.y);
 
-    if(who.king > 0){ // 꼭대기를 차지한 사람
-        ctx.fillStyle = "#ffd93d";
-        const crown = `👑 ${who.king}초`;
-        ctx.strokeText(crown, who.x, groundY - 105 + who.y);
-        ctx.fillText(crown, who.x, groundY - 105 + who.y);
-    }
     if(performance.now() - who.hitTime < 1000){ // 맞은 순간 표시
         ctx.fillStyle = "#ffd93d";
         ctx.font = "20px Jua, sans-serif";
@@ -366,7 +372,7 @@ function drawChat(who){
     w += 24;
     const h = rows.length * 20 + 12;
     const x = Math.max(w / 2 + 4, Math.min(canvas.width - w / 2 - 4, who.x));
-    const bottom = groundY - (who.king > 0 ? 122 : 102) + who.y;
+    const bottom = groundY - 102 + who.y;
 
     ctx.fillStyle = "#fff3c4";
     ctx.beginPath();
@@ -390,7 +396,7 @@ setInterval(function(){
 // ball: 같이 보낼 눈덩이 (없으면 null)
 function sendMove(ball){
     if(!room || !myName) return;
-    const data = { id: me.id, x: Math.round(me.x), dir: me.dir, pose: me.pose, jumps: me.jumps, floor: me.floor, king: me.king, zone: me.zone };
+    const data = { id: me.id, x: Math.round(me.x), dir: me.dir, pose: me.pose, jumps: me.jumps, floor: me.floor, zone: me.zone };
     if(ball) data.ball = packBall(ball);
     const text = JSON.stringify(data);
     if(text === lastSent) return;
@@ -415,7 +421,6 @@ function onMove(message){
         who.y = who.floor;
         showPlayers();
     }
-    who.king = Number(data.king) || 0;
     who.goal = data.x;
     who.dir = data.dir < 0 ? -1 : 1;
     who.pose = data.pose;
@@ -435,7 +440,7 @@ function syncPlayers(state){
             name: String(info.name).slice(0, 10),
             colors: { ...me.colors, ...info.colors },
             x: 600, goal: null, dir: 1, pose: "walk", step: 0, chat: "", chatTime: -9999,
-            zone: "village", floor: 0, king: 0, y: 0, vy: 0, jumps: 0, hitTime: -9999, knock: 0
+            zone: "village", floor: 0, y: 0, vy: 0, jumps: 0, hitTime: -9999, knock: 0
         };
     }
     lastSent = ""; // 새로 온 사람에게 내 위치 다시 알려주기

@@ -1,20 +1,25 @@
 // ===== 하늘 위 얼음섬 =====
 // left·right: 양쪽 끝, height: 땅에서부터의 높이
 const platforms = [
-    { left: 170, right: 265, height: 55 },
-    { left: 285, right: 380, height: 110 },
-    { left: 935, right: 1030, height: 55 },
-    { left: 820, right: 915, height: 110 },
-    { left: 400, right: 800, height: 165, main: true }, // 큰 섬
-    { left: 545, right: 655, height: 220, peak: true }  // 꼭대기
+    // 왼쪽 섬
+    { left: 350, right: 430, height: 55 },
+    { left: 262, right: 338, height: 110 },
+    { left: 60, right: 320, height: 165, main: true },
+    { left: 120, right: 215, height: 220, peak: true },
+    // 오른쪽 섬 (가운데 430~770은 눈사람을 쌓는 자리)
+    { left: 770, right: 850, height: 55 },
+    { left: 862, right: 938, height: 110 },
+    { left: 880, right: 1140, height: 165, main: true },
+    { left: 985, right: 1080, height: 220, peak: true }
 ];
-const PEAK = -220;
-
 // 지금 밟을 수 있는 가장 높은 바닥 찾기 (0은 땅)
 // 발이 발판보다 위에 있을 때만 밟혀서, 아래에서 점프하면 통과해요
 function findFloor(x, feet){
     let floor = 0;
     if(!isArena()) return floor; // 마을에는 발판이 없어요
+
+    const ball = findBallFloor(x, feet); // 눈덩이 위도 밟을 수 있어요
+    if(ball) floor = Math.min(0, getTop(ball));
     for(const p of platforms){
         const isInside = x > p.left - 6 && x < p.right + 6;
         if(isInside && feet <= -p.height + 1 && -p.height < floor) floor = -p.height;
@@ -57,27 +62,17 @@ function hitsPlatform(ball, beforeY){
     });
 }
 
-// ----- 꼭대기 차지하기 -----
-let kingStart = 0; // 꼭대기에 올라선 시각
-
-function countKing(){
-    if(me.floor !== PEAK){
-        kingStart = 0;
-        me.king = 0;
-        return;
-    }
-    if(!kingStart) kingStart = performance.now();
-    me.king = Math.floor((performance.now() - kingStart) / 1000) + 1; // 몇 초째인지
-}
-
 // ----- 그리기 (복붙용) -----
 function drawIsland(){
     for(const p of platforms) drawPlatform(p);
 
-    drawPine(435, groundY - 163, 1);
-    drawPine(758, groundY - 163, 1.25);
+    drawPine(290, groundY - 163, 1.1);
+    drawPine(910, groundY - 163, 1.1);
+    // drawFlag(135, "#ffd166");
+    // drawFlag(1065, "#ff8fab");
+}
 
-    // 꼭대기 깃발
+function drawFlag(x, color){
     const top = groundY - 220;
     const wave = Math.sin(performance.now() / 300) * 3;
     ctx.save();
@@ -85,14 +80,14 @@ function drawIsland(){
     ctx.strokeStyle = "#8a6a4a";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(642, top);
-    ctx.lineTo(642, top - 62);
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, top - 62);
     ctx.stroke();
-    ctx.fillStyle = "#ffd166";
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.moveTo(643, top - 62);
-    ctx.quadraticCurveTo(658, top - 60 + wave, 672, top - 52 + wave);
-    ctx.quadraticCurveTo(658, top - 46 + wave, 643, top - 42);
+    ctx.moveTo(x + 1, top - 62);
+    ctx.quadraticCurveTo(x + 16, top - 60 + wave, x + 30, top - 52 + wave);
+    ctx.quadraticCurveTo(x + 16, top - 46 + wave, x + 1, top - 42);
     ctx.fill();
     ctx.restore();
 }

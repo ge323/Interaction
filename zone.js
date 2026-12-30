@@ -6,13 +6,24 @@ function isArena(){
     return me.zone === "arena";
 }
 
-// 지금 내가 있는 동네의 눈덩이인가? (결투장 눈덩이는 ammo가 true)
+// 지금 내가 있는 동네의 눈덩이인가?
 function isVisible(ball){
-    return Boolean(ball.ammo) === isArena();
+    return ball.zone === me.zone;
+}
+
+// 동네마다 쌓인 눈을 따로 기억하기
+const savedSnow = { village: null, arena: null };
+
+function swapSnow(zone){
+    savedSnow[me.zone] = [...snowHeight];
+    const next = savedSnow[zone];
+    for(let i = 0; i < snowHeight.length; i++) snowHeight[i] = next ? next[i] : 12;
 }
 
 function changeZone(zone, x){
     if(held) return; // 눈덩이를 든 채로는 이동 불가
+    letGo();
+    swapSnow(zone);
     me.zone = zone;
     me.x = x;
     me.y = 0;
@@ -121,7 +132,7 @@ function drawZoneIntro(){
         ctx.strokeText(title, canvas.width / 2, 60);
         ctx.fillText(title, canvas.width / 2, 60);
         if(isArena()){
-            const help = "← → 이동   스페이스 점프   ↓ 내려가기   내 캐릭터 근처를 누르고 휘둘러 던지기";
+            const help = "← → 이동   스페이스 점프·오르기   ↓ 내려가기   내 캐릭터를 누르고 휘둘러 던지기   바닥 눈은 굴리기";
             ctx.font = "17px Jua, sans-serif";
             ctx.strokeText(help, canvas.width / 2, 92);
             ctx.fillText(help, canvas.width / 2, 92);

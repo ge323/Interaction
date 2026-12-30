@@ -3,11 +3,12 @@ const KEEP_HOURS = 24; // 마지막으로 만진 뒤 이 시간이 지나면 녹
 
 // 놓은 눈덩이가 속한 눈사람 전체를 저장 (시간도 새로 고침)
 async function saveStack(ball){
-    if(!room) return;
+    if(!room || ball.zone !== "village") return; // 결투장 눈사람은 저장하지 않기
     const rows = getStack(ball).map(function(part){
         const data = packBall(part);
         delete data.holder; // 누가 잡았는지는 저장하지 않기
         delete data.ammo;
+        delete data.zone;
         data.updated_at = new Date().toISOString();
         return data;
     });

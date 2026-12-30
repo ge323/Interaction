@@ -39,7 +39,7 @@ function tryThrow(ball, time){
     if(!ball.ammo && ball.y >= groundY - ball.radius - 1) return false; // 들지 않았으면 그냥 놓기
 
     const isOver = !ball.ammo && balls.some(function(other){ // 쌓을 수 있는 눈덩이 위에 있나?
-        return other !== ball && !other.ammo && !other.fly && !other.holder && !isCovered(other)
+        return other !== ball && isVisible(other) && !other.ammo && !other.fly && !other.holder && !isCovered(other)
             && Math.abs(ball.x - other.x) < other.radius && ball.y < other.y;
     });
     if(isOver && hand.speed < 1.5) return false; // 쌓기
@@ -94,7 +94,12 @@ function moveFlying(){
 
         // 섬에 부딪히거나, 섬에서 만든 눈덩이가 땅에 떨어지면 부서지기
         const isDown = ball.y >= groundY - ball.radius;
-        if(ball.ammo && (hitsPlatform(ball, beforeY) || isDown)){
+        const isBlocked = ball.zone === "arena" && hitsPlatform(ball, beforeY);
+        const isShielded = ball.ammo && fly.age > 6 && balls.some(function(other){ // 눈사람이 막아줌
+            return other !== ball && other.zone === ball.zone && !other.ammo && !other.fly
+                && Math.hypot(ball.x - other.x, ball.y - other.y) < ball.radius + other.radius;
+        });
+        if(isBlocked || isShielded || (ball.ammo && isDown)){
             breakOne(ball, fly.vx < 0 ? 1 : -1);
             if(fly.by === me.id) removeSaved([ball.id]);
             continue;
@@ -135,7 +140,7 @@ function checkHit(ball){
 
     if(ball.ammo || fly.age <= 6 || Math.abs(fly.vx) < 4) return false; // 살살 놓은 건 눈사람을 안 부숨
     const hit = balls.find(function(other){
-        return other !== ball && other !== held && !other.ammo && !other.fly && !other.holder
+        return other !== ball && other !== held && other.zone === ball.zone && !other.ammo && !other.fly && !other.holder
             && Math.hypot(ball.x - other.x, ball.y - other.y) < (ball.radius + other.radius) * 0.9;
     });
     if(!hit) return false;
@@ -152,6 +157,7 @@ function showHit(data){
     const who = data.who === me.id ? me : others[data.who];
     if(!who) return;
     who.hitTime = performance.now();
+    if(who === me) letGo(); // 매달려 있었으면 떨어지기
     who.vy = -4;               // 살짝 튀어 오르기
     who.knock = data.dir * 6;  // 뒤로 밀리기
 }
