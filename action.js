@@ -108,6 +108,7 @@ function applyAct(who, data){
             say(friend, "고마워!");
         }
     }
+    if(data.type === "bump") bumpSnowman(who, data); // 눈사람에 부딪힘 (share.js)
     if(data.type === "wish") addWish(who, data.text); // nature.js
     if(data.type === "pet") petPenguin();              // penguin.js
 }

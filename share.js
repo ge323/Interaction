@@ -83,7 +83,66 @@ function onBreak(message){
     breakAll(ball, hit);
 }
 
-// ----- 몸으로 밀어서 부수기 -----
+// ----- 점프해서 부딪히기 -----
+// 높이 쌓을수록 여러 번 부딪혀야 부서져요. 잠시 쉬면 눈사람이 다시 튼튼해져요
+const BUMP_REST = 10000; // 10초 동안 안 부딪히면 처음부터 다시
+
+// 몇 번 부딪혀야 부서지나? 2단은 2번, 3단은 3번... 최대 5번
+// 맨 아래 눈덩이가 아주 크면 한 번 더 버텨요
+function getToughness(base){
+    const height = Math.min(5, getStack(base).length);
+    return base.radius >= 40 ? height + 1 : height;
+}
+
+function bumpSnowman(who, data){
+    const base = findBall(data.ball);
+    if(!base) return;
+    const side = data.side < 0 ? -1 : 1;
+    const now = performance.now();
+
+    if(now - (base.bumpTime || 0) > BUMP_REST) base.hitCount = 0; // 쉬는 동안 회복
+    base.hitCount = (base.hitCount || 0) + 1; // 부딪힌 횟수
+    base.bumpTime = now;
+    if(who === me) me.knock = -side * 5; // 부딪힌 사람은 살짝 튕겨 나오기
+
+    const left = getToughness(base) - base.hitCount; // 앞으로 몇 번 더?
+    if(left <= 0){
+        if(who === me) smashSnowman(base, side); // 마지막에 부딪힌 사람이 모두에게 알리기
+        return;
+    }
+
+    // 흔들리면서 눈가루 떨어뜨리기
+    const stack = getStack(base);
+    for(const part of stack){
+        part.shakeTime = now;
+        if(!isVisible(part)) continue;
+        for(let i = 0; i < 4; i++){
+            pieces.push({
+                x: part.x + (Math.random() - 0.5) * part.radius * 2,
+                y: part.y,
+                vx: (Math.random() - 0.5) * 2,
+                vy: -Math.random() * 2,
+                size: 1 + Math.random() * 1.5
+            });
+        }
+    }
+
+    // 눈사람이 직접 말하기 (snow.js의 말풍선)
+    talker = stack[0];
+    talkText = left === 1 ? "한 번만 더 하면 무너져!" : bumpLines[Math.floor(Math.random() * bumpLines.length)];
+    talkTime = now;
+}
+
+const bumpLines = ["으앗, 흔들려!", "깜짝이야!", "살살 해줘~", "나 아직 튼튼해!", "간지러워!"];
+
+// 부딪힌 뒤 0.6초 동안 좌우로 흔들리는 거리. 점점 잦아들어요
+function getShake(ball){
+    const age = performance.now() - ball.shakeTime;
+    if(!(age < 600)) return 0;
+    return Math.sin(age / 35) * 5 * (1 - age / 600);
+}
+
+// ----- 눈사람 부수기 -----
 // onlyOne이 true면 그 눈덩이 하나만 부수기
 function smashSnowman(base, side, onlyOne){
     const parts = onlyOne ? [base] : getStack(base);

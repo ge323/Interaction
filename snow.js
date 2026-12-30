@@ -407,14 +407,21 @@ function draw(){
 
     // 첫 번째: 눈덩이 그리기
     for(const ball of balls){
-        if(isVisible(ball)) drawBall(ball);
+        if(!isVisible(ball)) continue;
+        ctx.save();
+        ctx.translate(getShake(ball), 0); // 부딪히면 흔들리기 (share.js)
+        drawBall(ball);
+        ctx.restore();
     }
 
     // 두 번째: 표정과 꾸밈
     for(const ball of balls){
         if(isVisible(ball) && ball.below && !isCovered(ball)){
+            ctx.save();
+            ctx.translate(getShake(ball), 0);
             drawDecorations(ball);
             drawSnowman(ball);
+            ctx.restore();
         }
     }
 

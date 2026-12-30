@@ -249,7 +249,8 @@ function checkJumpHit(beforeX){
         const top = getStack(ball)[0]; // 눈사람 머리보다 높이 있으면 안 닿음
         const isLow = groundY + me.y > top.y - top.radius;
         if(wasOut && isIn && isLow){
-            smashSnowman(ball, me.x > beforeX ? 1 : -1);
+            // 한 번에 부서지지 않고 흔들려요. 여러 번 부딪혀야 부서져요 (share.js)
+            sendAct({ type: "bump", ball: ball.id, side: me.x > beforeX ? 1 : -1 });
             return;
         }
     }
