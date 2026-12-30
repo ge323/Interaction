@@ -1,6 +1,6 @@
 const canvas = document.getElementById("snow");
 const ctx = canvas.getContext("2d");
-const groundY = 300;
+const groundY = canvas.height - 100; // 바닥에서 100px 위가 길
 
 const snowHeight = new Array(canvas.width).fill(0);
 
@@ -68,14 +68,20 @@ let talkTime = 0;  // 말을 시작한 시각
 
 
 
+// 화면에서의 마우스 위치를 거리 안의 위치로 바꾸기
+function toWorld(event){
+    const scale = canvas.width / canvas.clientWidth;
+    return { x: event.offsetX * scale, y: event.offsetY * scale };
+}
+
 canvas.addEventListener("mousemove", function(event){
-    mouseX = event.offsetX;
-    mouseY = event.offsetY;
+    mouseX = toWorld(event).x;
+    mouseY = toWorld(event).y;
 });
 
 // 눈송이 100개 생성
 const flakes = [];
-for(let i = 0; i < 100; i++){
+for(let i = 0; i < canvas.width / 4; i++){
     flakes.push({
         x: Math.random() * canvas.width,
         y: Math.random() * groundY,
@@ -551,8 +557,8 @@ function updatePieces(){
 }
 
 canvas.addEventListener("mousedown", function(event){
-    const mx = event.offsetX;
-    const my = event.offsetY;
+    const mx = toWorld(event).x;
+    const my = toWorld(event).y;
     let touched = false;
 
     for(const ball of balls){
@@ -581,8 +587,8 @@ canvas.addEventListener("mousedown", function(event){
 canvas.addEventListener("mousemove", function(event){
     if(!held) return;
 
-    const mx = event.offsetX;
-    const newY = event.offsetY - grabY;
+    const mx = toWorld(event).x;
+    const newY = toWorld(event).y - grabY;
     let nextX = mx;
     const speed = Math.abs(mx - lastX) / Math.max(1, event.timeStamp - lastTime);
     lastX = mx;
