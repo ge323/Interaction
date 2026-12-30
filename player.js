@@ -180,22 +180,25 @@ function applyGravity(who){
 }
 
 // ----- 움직이기 -----
-// 이 위치로 가면 부딪히는 눈사람 찾기 (맨 아래 눈덩이를 돌려줘요)
-function findSnowman(nextX){
-    for(const ball of balls){
+// 점프해서 눈사람에 부딪히면 부수기 (걸을 때는 그냥 지나가요)
+function checkJumpHit(beforeX){
+    if(me.y >= 0 || held) return; // 땅에 있으면 끝
+
+    for(const ball of [...balls]){
         if(ball.below || ball.fly || !isCovered(ball)) continue; // 2단 이상만
 
-        const isTouching = Math.abs(nextX - ball.x) < ball.radius + 10;
-        const isCloser = Math.abs(nextX - ball.x) < Math.abs(me.x - ball.x);
-        const isInside = Math.abs(me.x - ball.x) < ball.radius + 4; // 이미 겹쳐 있으면 빠져나오게 두기
-        if(isTouching && isCloser && !isInside) return ball;
+        const range = ball.radius + 10;
+        const wasOut = Math.abs(beforeX - ball.x) >= range; // 방금 전에는 밖에 있었고
+        const isIn = Math.abs(me.x - ball.x) < range;       // 지금은 닿았으면
+        if(wasOut && isIn){
+            smashSnowman(ball, me.x > beforeX ? 1 : -1);
+            return;
+        }
     }
-    return null;
 }
 
-let pushCount = 0; // 눈사람을 밀고 있는 시간
-
 function moveMe(){
+    const beforeX = me.x;
     let goal = mouseX;
     let speed = 5;
 
@@ -230,29 +233,16 @@ function moveMe(){
 
     const gap = goal - me.x;
     if(Math.abs(gap) > (held ? 1 : 12)){
-        let move = Math.sign(gap) * Math.min(speed, Math.abs(gap));
-
-        const wall = held ? null : findSnowman(me.x + move); // 눈덩이를 잡았을 땐 지나가기
-        if(wall){
-            if(useKeys){ // 키보드로 계속 밀면 부서짐
-                me.pose = "push";
-                me.step += 0.2;
-                pushCount++;
-                if(pushCount >= 30) smashSnowman(wall, Math.sign(move)); // 약 0.5초
-            }
-            move = 0;
-        }else{
-            pushCount = 0;
-        }
+        const move = Math.sign(gap) * Math.min(speed, Math.abs(gap));
         me.x += move;
         me.step += Math.min(0.35, Math.abs(move) * 0.07);
         if(!held) me.dir = Math.sign(gap);
     }else{
         me.step = 0;
-        pushCount = 0;
     }
     me.x = Math.max(15, Math.min(canvas.width - 15, me.x));
     applyGravity(me);
+    checkJumpHit(beforeX);
 }
 
 function moveOthers(){
@@ -288,8 +278,12 @@ function drawPlayer(who, name){
     ctx.font = "15px Jua, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#3b4a6b";
-    ctx.fillText(name, who.x, groundY + 22); // 이름표는 발밑에
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#1b2a49"; // 하얀 눈사람 앞에서도 보이게 테두리
+    ctx.fillStyle = "#fff";
+    ctx.strokeText(name, who.x, groundY - 83 + who.y); // 이름표는 머리 위에
+    ctx.fillText(name, who.x, groundY - 83 + who.y);
 
     if(performance.now() - who.chatTime < 6000) drawChat(who);
     ctx.restore();
@@ -303,7 +297,7 @@ function drawChat(who){
     w += 24;
     const h = rows.length * 20 + 12;
     const x = Math.max(w / 2 + 4, Math.min(canvas.width - w / 2 - 4, who.x));
-    const bottom = groundY - 82 + who.y;
+    const bottom = groundY - 102 + who.y;
 
     ctx.fillStyle = "#fff3c4";
     ctx.beginPath();
