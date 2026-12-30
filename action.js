@@ -1,7 +1,7 @@
 /* =====================================================
-   action.js : 숫자 키(1~5)로 하는 행동 모음
+   action.js : 숫자 키(1~7)로 하는 행동 모음
    -----------------------------------------------------
-   1 손 흔들기   2 하트   3 눈 천사   4 마시멜로   5 코코아
+   1 손 흔들기   2 하트   3 눈 천사   4 마시멜로   5 코코아   6 눈사람 흔들기   7 포즈
 
    [행동 하나가 처리되는 순서]
    ① 키나 버튼을 누름        → doAction(번호)
@@ -24,7 +24,7 @@ window.addEventListener("keydown", function(event){
     if(!myName || event.repeat || event.target.tagName === "INPUT") return; // 채팅 중에는 무시
     if(event.ctrlKey || event.metaKey || event.altKey) return;              // 브라우저 단축키(Ctrl+1 등)는 그대로 두기
     const number = event.code.replace("Digit", "").replace("Numpad", "");   // "Digit1" → "1"
-    if(["1", "2", "3", "4", "5"].includes(number)) doAction(Number(number));
+    if(["1", "2", "3", "4", "5", "6", "7"].includes(number)) doAction(Number(number));
 });
 
 // 채팅칸에 커서가 있을 때도 숫자 키로 행동하기
@@ -33,7 +33,7 @@ const chatBox = document.getElementById("chatInput");
 let digitTimer = null;
 
 function isActionText(text){
-    return ["1", "2", "3", "4", "5"].includes(text);
+    return ["1", "2", "3", "4", "5", "6", "7"].includes(text);
 }
 
 chatBox.addEventListener("input", function(){
@@ -63,6 +63,8 @@ function doAction(number){
     if(number === 3) lieDown();
     if(number === 4) roast();
     if(number === 5) giveCocoa();
+    if(number === 6) shakeSnowman(); // share.js
+    if(number === 7) nextPose();     // pose.js
 }
 
 // ----- ③ 보내기 -----
@@ -80,6 +82,10 @@ function onAct(message){
     const data = message.payload;
     if(data.type === "penguin"){ // 펭귄 소식은 penguin.js에서 처리
         setPenguinGoal(data);
+        return;
+    }
+    if(data.type === "melt"){ // 모닥불 옆에서 녹는 눈 (melt.js)
+        applyMelt(data);
         return;
     }
     const who = others[data.id];
@@ -108,7 +114,8 @@ function applyAct(who, data){
             say(friend, "고마워!");
         }
     }
-    if(data.type === "bump") bumpSnowman(who, data); // 눈사람에 부딪힘 (share.js)
+    if(data.type === "pose") startPose(who, data.name); // pose.js
+    if(data.type === "bump") bumpSnowman(who, data); // 눈사람 흔들기 (share.js)
     if(data.type === "wish") addWish(who, data.text); // nature.js
     if(data.type === "pet") petPenguin();              // penguin.js
 }

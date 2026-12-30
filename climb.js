@@ -1,4 +1,4 @@
-// ===== 눈사람에 매달리고 올라서기 (결투장) =====
+// ===== 눈사람에 매달리고 올라서기 (마을과 결투장 모두) =====
 const STRONG = 20; // 반지름이 이 이상이면 사람 무게를 버텨요
 let clingBall = null; // 지금 매달린 눈덩이
 let clingLock = 0;    // 놓은 뒤 잠깐은 다시 안 매달리기
@@ -18,6 +18,7 @@ function findBallFloor(x, feet){
     let found = null;
     for(const ball of balls){
         if(!isSteady(ball) || isCovered(ball)) continue; // 맨 위 눈덩이만
+        if(!isArena() && ball.radius < STRONG) continue; // 마을에서는 작은 눈덩이를 밟아 부수지 않게 통과
         if(Math.abs(x - ball.x) > ball.radius * 0.8 || feet > getTop(ball) + 1) continue;
         if(!found || getTop(ball) < getTop(found)) found = ball;
     }
@@ -26,7 +27,7 @@ function findBallFloor(x, feet){
 
 // 점프해서 눈사람 옆면에 닿으면 매달리기
 function tryCling(){
-    if(!isArena() || clingBall || held || me.y >= me.floor || performance.now() < clingLock) return;
+    if(clingBall || held || me.y >= me.floor || performance.now() < clingLock) return;
 
     const bodyY = groundY - 40 + me.y;
     for(const ball of [...balls]){
@@ -34,7 +35,12 @@ function tryCling(){
         const isNear = Math.hypot(me.x - ball.x, bodyY - ball.y) < ball.radius + 16;
         if(!isNear || me.y < getTop(ball) + 12) continue; // 이미 위쪽이면 올라서게 두기
 
-        if(ball.radius < STRONG){ // 작은 눈덩이는 무게를 못 버티고 무너짐
+        if(ball.radius < STRONG){
+            if(!isArena()){ // 마을에서는 무너지는 대신 알려주기만
+                showHint("눈덩이가 작아서 매달릴 수 없어요. 더 크게 굴려보세요");
+                continue;
+            }
+            // 결투장에서는 무게를 못 버티고 무너짐
             const stack = getStack(ball);
             smashSnowman(stack[stack.length - 1], me.x < ball.x ? 1 : -1);
             return;
@@ -63,6 +69,7 @@ function climbUp(){
         return;
     }
     if(above.radius >= STRONG) clingBall = above;
+    else if(!isArena()) showHint("위쪽 눈덩이가 작아서 더 올라갈 수 없어요");
     else{ // 위가 너무 작으면 무너짐
         const stack = getStack(clingBall);
         smashSnowman(stack[stack.length - 1], -me.side);

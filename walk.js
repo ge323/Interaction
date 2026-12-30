@@ -51,10 +51,11 @@ function chooseGoal(){
 // 얼음섬 위에서는 가장자리에서 멈추기 (마우스를 따라가다 떨어지지 않게)
 function keepOnFloor(x){
     if(me.floor === 0) return x;
+    if(!isArena() || clingBall) return walkGoal !== null ? x : me.x; // 눈사람 위에서는 누른 곳으로만 내려가기
     const under = platforms.find(function(p){
         return p.height === -me.floor && me.x > p.left - 6 && me.x < p.right + 6;
     });
-    if(!under) return me.x; // 눈사람 머리 위에서는 제자리
+    if(!under) return walkGoal !== null ? x : me.x; // 눈사람 머리 위에서는 제자리
     return Math.max(under.left + 8, Math.min(under.right - 8, x));
 }
 
@@ -68,7 +69,9 @@ function checkArrival(){
 
 // 거리를 눌렀을 때 (snow.js의 mousedown에서 불러요)
 function pressStreet(mx, my, time){
-    if(clingBall || Math.abs(mx - me.x) <= REACH){
+    if(clingBall && Math.abs(mx - me.x) > REACH) letGo(); // 매달려 있다가 먼 곳을 누르면 손 놓고 가기
+    if(Math.abs(mx - me.x) <= REACH){
+        if(!isArena() && (clingBall || me.floor < 0)) return; // 마을에서 눈사람 위에 있을 땐 바닥 눈을 못 집기
         grabSnow(mx, my, time); // 손이 닿으면 바로 집기 (snow.js)
         return;
     }

@@ -16,10 +16,11 @@ const platforms = [
 // 발이 발판보다 위에 있을 때만 밟혀서, 아래에서 점프하면 통과해요
 function findFloor(x, feet){
     let floor = 0;
-    if(!isArena()) return floor; // 마을에는 발판이 없어요
 
-    const ball = findBallFloor(x, feet); // 눈덩이 위도 밟을 수 있어요
+    const ball = findBallFloor(x, feet); // 눈덩이 위도 밟을 수 있어요 (climb.js)
     if(ball) floor = Math.min(0, getTop(ball));
+    if(!isArena()) return floor; // 얼음 발판은 결투장에만 있어요
+
     for(const p of platforms){
         const isInside = x > p.left - 6 && x < p.right + 6;
         if(isInside && feet <= -p.height + 1 && -p.height < floor) floor = -p.height;

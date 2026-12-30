@@ -41,6 +41,7 @@ function getMood(who){
     const now = performance.now();
     if(now - shockTime < 1200) return "shock";                 // 눈사람이 부서짐
     if(now - (who.happyTime || -9999) < 1800) return "laugh";  // 눈을 맞힘
+    if(who.stance) return who.stance === "hero" ? "focus" : who.stance === "cheer" ? "laugh" : "happy"; // 포즈
     if(isAsleep(who)) return "sleep";
     if(now - who.chatTime < 1500) return "talk";
     if(isCozy(who) || hasCocoa(who)) return "cozy";            // 모닥불 앞이거나 코코아를 마시는 중

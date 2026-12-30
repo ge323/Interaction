@@ -425,6 +425,8 @@ function draw(){
         }
     }
 
+    drawMelting(); // 모닥불 옆에서 녹는 물방울 (melt.js)
+
     ctx.fillStyle = "#fff";
     for(const piece of pieces){
         drawCircle(piece.x, piece.y, piece.size);
@@ -560,7 +562,7 @@ function wrapText(text, maxWidth){
 
 function drawBubble(){
     if(!talker || !isVisible(talker) || performance.now() - talkTime > 5000) return; // 5초 동안 보이기
-    if(!balls.includes(talker) || !talker.below || isCovered(talker)) return;
+    if(!balls.includes(talker) || !(talker.below || talker.meltTime) || isCovered(talker)) return;
 
     ctx.save();
     ctx.font = "15px Jua, sans-serif";

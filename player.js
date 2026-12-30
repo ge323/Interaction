@@ -74,6 +74,7 @@ function drawCharacter(c, who, x, y, scale){
             c.strokeStyle = col.coat;
             continue;
         }
+        if(who.stance && !isWaving(who)) break; // 포즈의 팔은 아래에서 따로 그려요
         c.moveTo(1, -29);
         if(isWaving(who)){ // 손 흔들기: 팔꿈치는 그대로, 손만 좌우로
             c.lineTo(20, -36);
@@ -87,6 +88,8 @@ function drawCharacter(c, who, x, y, scale){
         c.stroke();
         c.strokeStyle = col.coat;
     }
+
+    if(who.stance && !isWaving(who)) drawPoseArms(c, who); // 만세, 브이 같은 포즈 (pose.js)
 
     // 얼굴
     c.fillStyle = col.face;
@@ -236,26 +239,6 @@ function applyGravity(who){
 }
 
 // ----- 움직이기 -----
-// 점프해서 눈사람에 부딪히면 부수기 (걸을 때는 그냥 지나가요)
-function checkJumpHit(beforeX){
-    if(isArena() || me.y >= me.floor || held) return; // 바닥에 있으면 끝
-
-    for(const ball of [...balls]){
-        if(ball.below || ball.fly || !isCovered(ball)) continue; // 2단 이상만
-
-        const range = ball.radius + 10;
-        const wasOut = Math.abs(beforeX - ball.x) >= range; // 방금 전에는 밖에 있었고
-        const isIn = Math.abs(me.x - ball.x) < range;       // 지금은 닿았으면
-        const top = getStack(ball)[0]; // 눈사람 머리보다 높이 있으면 안 닿음
-        const isLow = groundY + me.y > top.y - top.radius;
-        if(wasOut && isIn && isLow){
-            // 한 번에 부서지지 않고 흔들려요. 여러 번 부딪혀야 부서져요 (share.js)
-            sendAct({ type: "bump", ball: ball.id, side: me.x > beforeX ? 1 : -1 });
-            return;
-        }
-    }
-}
-
 function moveMe(){
     if(staySitting()) return; // 앉아 있는 동안
 
@@ -305,8 +288,8 @@ function moveMe(){
     me.x = Math.max(Math.min(15, beforeX), Math.min(Math.max(canvas.width - 15, beforeX), me.x));
     checkArrival(); // 누른 곳에 도착했나? (walk.js)
     applyGravity(me);
-    checkJumpHit(beforeX);
     tryCling();
+    checkTop(); // 눈사람 꼭대기에 올라섰으면 만세 (pose.js)
     checkWeakFloor();
     keepNear();
     checkEdge();
@@ -353,6 +336,7 @@ function drawPlayers(){
 }
 
 function drawPlayer(who, name){
+    checkPose(who); // 움직였으면 포즈 풀기 (pose.js)
     who.mood = getMood(who);
     if(!isCozy(who)) who.roastStart = 0; // 모닥불을 떠나면 마시멜로 치우기
     leaveFootprint(who); // 발자국 (nature.js)

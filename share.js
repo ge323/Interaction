@@ -83,11 +83,31 @@ function onBreak(message){
     breakAll(ball, hit);
 }
 
-// ----- 점프해서 부딪히기 -----
-// 높이 쌓을수록 여러 번 부딪혀야 부서져요. 잠시 쉬면 눈사람이 다시 튼튼해져요
-const BUMP_REST = 10000; // 10초 동안 안 부딪히면 처음부터 다시
+// ----- 숫자 6: 눈사람 흔들기 -----
+let lastShake = -9999; // 마지막으로 흔든 시각
 
-// 몇 번 부딪혀야 부서지나? 2단은 2번, 3단은 3번... 최대 5번
+// 매달린 눈사람, 또는 바로 옆에 있는 눈사람을 흔들기
+function shakeSnowman(){
+    if(performance.now() - lastShake < 400) return; // 연타로 한 번에 부서지지 않게
+
+    let base = null;
+    if(clingBall) base = getStack(clingBall).pop(); // 목록의 마지막이 맨 아래 눈덩이
+    else base = balls.find(function(ball){
+        return isSteady(ball) && !ball.below && isCovered(ball) // 2단 이상 눈사람의 맨 아래
+            && Math.abs(ball.x - me.x) < ball.radius + 35;
+    });
+    if(!base){
+        showHint("눈사람 옆에서 흔들 수 있어요");
+        return;
+    }
+    lastShake = performance.now();
+    sendAct({ type: "bump", ball: base.id, side: me.x < base.x ? 1 : -1 });
+}
+
+// 높이 쌓을수록 여러 번 흔들어야 부서져요. 잠시 쉬면 눈사람이 다시 튼튼해져요
+const BUMP_REST = 10000; // 10초 동안 안 흔들면 처음부터 다시
+
+// 몇 번 흔들어야 부서지나? 2단은 2번, 3단은 3번... 최대 5번
 // 맨 아래 눈덩이가 아주 크면 한 번 더 버텨요
 function getToughness(base){
     const height = Math.min(5, getStack(base).length);
@@ -103,11 +123,10 @@ function bumpSnowman(who, data){
     if(now - (base.bumpTime || 0) > BUMP_REST) base.hitCount = 0; // 쉬는 동안 회복
     base.hitCount = (base.hitCount || 0) + 1; // 부딪힌 횟수
     base.bumpTime = now;
-    if(who === me) me.knock = -side * 5; // 부딪힌 사람은 살짝 튕겨 나오기
 
     const left = getToughness(base) - base.hitCount; // 앞으로 몇 번 더?
     if(left <= 0){
-        if(who === me) smashSnowman(base, side); // 마지막에 부딪힌 사람이 모두에게 알리기
+        if(who === me) smashSnowman(base, side); // 마지막에 흔든 사람이 모두에게 알리기
         return;
     }
 
