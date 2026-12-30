@@ -27,6 +27,25 @@ window.addEventListener("keydown", function(event){
     if(["1", "2", "3", "4", "5"].includes(number)) doAction(Number(number));
 });
 
+// 채팅칸에 커서가 있을 때도 숫자 키로 행동하기
+// "4"만 치고 0.5초 멈추면 행동, "4시에 보자"처럼 이어서 치면 채팅이에요
+const chatBox = document.getElementById("chatInput");
+let digitTimer = null;
+
+function isActionText(text){
+    return ["1", "2", "3", "4", "5"].includes(text);
+}
+
+chatBox.addEventListener("input", function(){
+    clearTimeout(digitTimer); // 글자를 칠 때마다 다시 기다리기
+    if(!isActionText(chatBox.value)) return;
+    digitTimer = setTimeout(function(){
+        const number = Number(chatBox.value);
+        chatBox.value = "";
+        doAction(number);
+    }, 500);
+});
+
 // 화면 오른쪽 위의 버튼들. data-action에 적힌 번호를 읽어요
 for(const button of document.querySelectorAll("#actionBar [data-action]")){
     button.addEventListener("click", function(){

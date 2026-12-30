@@ -515,6 +515,12 @@ chatForm.addEventListener("submit", function(event){
     if(!text || !room) return; // 빈칸에서 엔터를 누르면 채팅 끝내기
     setTimeout(function(){ chatInput.focus(); }, 0); // 바로 이어서 칠 수 있게
 
+    if(isActionText(text)){ // 숫자 하나만 치고 엔터를 누르면 채팅 대신 행동 (action.js)
+        clearTimeout(digitTimer);
+        doAction(Number(text));
+        return;
+    }
+
     if(canWish()) sendAct({ type: "wish", text: text }); // 별똥별이 보일 땐 소원으로 (nature.js)
 
     me.chat = text;
