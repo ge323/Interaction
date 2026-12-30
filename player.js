@@ -1,0 +1,267 @@
+// ===== 내 캐릭터와 다른 사람들 =====
+const me = {
+    id: Math.random().toString(36).slice(2), // 나를 구별하는 번호
+    colors: { hat: "#e85d5d", face: "#ffe0c7", scarf: "#ffd166", coat: "#4d8fd6", boots: "#5b4636" },
+    x: 600, dir: 1, pose: "walk", step: 0,
+    chat: "", chatTime: -9999,
+    ballX: 600
+};
+const others = {}; // 다른 사람들 (번호: 캐릭터)
+
+// ----- 캐릭터 그리기 (복붙용) -----
+// c: 붓, x·y: 발 위치, scale: 크기
+function drawCharacter(c, who, x, y, scale){
+    const col = who.colors;
+    const swing = Math.sin(who.step) * 5; // 걸을 때 다리 흔들기
+
+    c.save();
+    c.translate(x, y);
+    c.scale(scale * who.dir, scale); // dir이 -1이면 왼쪽 보기
+    c.lineCap = "round";
+
+    // 신발
+    c.fillStyle = col.boots;
+    c.beginPath();
+    c.roundRect(-10 + swing, -10, 11, 10, 4);
+    c.roundRect(0 - swing, -10, 11, 10, 4);
+    c.fill();
+
+    // 옷
+    c.fillStyle = col.coat;
+    c.beginPath();
+    c.roundRect(-13, -38, 26, 31, 10);
+    c.fill();
+
+    // 팔 (밀기, 들기, 걷기)
+    c.strokeStyle = "rgba(0, 0, 0, 0.25)";
+    for(const width of [9, 7]){ // 어두운 테두리 다음에 옷 색
+        c.lineWidth = width;
+        c.beginPath();
+        c.moveTo(1, -29);
+        if(who.pose === "push") c.lineTo(17, -31);
+        else if(who.pose === "lift") c.lineTo(12, -60);
+        else c.lineTo(4 - swing * 0.8, -17);
+        c.stroke();
+        c.strokeStyle = col.coat;
+    }
+
+    // 얼굴
+    c.fillStyle = col.face;
+    c.beginPath();
+    c.arc(0, -50, 14, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#2b2b2b";
+    c.beginPath();
+    c.arc(4, -49, 1.7, 0, Math.PI * 2);
+    c.arc(10, -49, 1.7, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "rgba(255, 120, 120, 0.45)";
+    c.beginPath();
+    c.arc(1, -44, 2.6, 0, Math.PI * 2);
+    c.arc(12, -44, 2, 0, Math.PI * 2);
+    c.fill();
+
+    // 목도리
+    c.fillStyle = col.scarf;
+    c.beginPath();
+    c.roundRect(-12, -40, 24, 7, 3.5);
+    c.roundRect(-11, -37, 7, 15, 3);
+    c.fill();
+
+    // 모자
+    c.fillStyle = col.hat;
+    c.beginPath();
+    c.arc(0, -55, 14, Math.PI, 0);
+    c.roundRect(-15, -58, 30, 6, 3);
+    c.arc(0, -71, 4.5, 0, Math.PI * 2);
+    c.fill();
+
+    c.restore();
+}
+
+// ----- 색칠하기 -----
+const paint = document.getElementById("paint");
+const paintColor = document.getElementById("paintColor");
+
+try{
+    me.colors = { ...me.colors, ...JSON.parse(localStorage.getItem("colors")) }; // 지난번 색
+}catch(error){}
+
+function drawPaint(){
+    const c = paint.getContext("2d");
+    c.clearRect(0, 0, paint.width, paint.height);
+    drawCharacter(c, { colors: me.colors, dir: 1, pose: "walk", step: 0 }, 90, 215, 2.7);
+}
+drawPaint();
+
+// 누른 높이로 어느 부분인지 알아내기
+paint.addEventListener("click", function(event){
+    const height = (215 - event.offsetY) / 2.7; // 발에서부터의 높이
+    let part = "boots";
+    if(height > 8) part = "coat";
+    if(height > 33) part = "scarf";
+    if(height > 40) part = "face";
+    if(height > 52) part = "hat";
+
+    me.colors[part] = paintColor.value;
+    localStorage.setItem("colors", JSON.stringify(me.colors));
+    drawPaint();
+});
+
+// ----- 움직이기 -----
+function moveMe(){
+    let goal = mouseX;
+    let speed = 5;
+
+    if(held){
+        const onGround = held.y >= groundY - held.radius - 1;
+        me.pose = onGround ? "push" : "lift";
+        if(onGround){
+            // 마우스가 가는 쪽의 반대편에서 밀기
+            if(Math.abs(mouseX - held.x) > 1 || Math.abs(held.x - me.ballX) > 1){
+                me.dir = held.x >= me.ballX ? 1 : -1;
+            }
+            goal = held.x - me.dir * (held.radius + 14);
+        }else{
+            goal = held.x - me.dir * 10;
+        }
+        me.ballX = held.x;
+        speed = 40; // 눈덩이를 놓치지 않게 빠르게
+    }else{
+        me.pose = "walk";
+        me.ballX = mouseX;
+    }
+
+    const gap = goal - me.x;
+    if(Math.abs(gap) > (held ? 1 : 12)){
+        const move = Math.sign(gap) * Math.min(speed, Math.abs(gap));
+        me.x += move;
+        me.step += Math.min(0.35, Math.abs(move) * 0.07);
+        if(!held) me.dir = Math.sign(gap);
+    }else{
+        me.step = 0;
+    }
+    me.x = Math.max(15, Math.min(canvas.width - 15, me.x));
+}
+
+function moveOthers(){
+    for(const id in others){
+        const who = others[id];
+        if(who.goal === null) continue; // 아직 위치를 모름
+        const gap = who.goal - who.x;
+        who.x += gap * 0.12; // 목표까지 부드럽게 따라가기
+        if(Math.abs(gap) > 2) who.step += 0.25;
+        else who.step = 0;
+    }
+}
+
+// ----- 화면에 그리기 -----
+function drawPlayers(){
+    if(!myName) return; // 입장 전에는 안 그리기
+    moveMe();
+    moveOthers();
+
+    for(const id in others){
+        if(others[id].goal !== null) drawPlayer(others[id], others[id].name);
+    }
+    drawPlayer(me, myName);
+}
+
+function drawPlayer(who, name){
+    drawCharacter(ctx, who, who.x, groundY + 6, 1);
+
+    ctx.save();
+    ctx.font = "15px Jua, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#3b4a6b";
+    ctx.fillText(name, who.x, groundY + 22); // 이름표는 발밑에
+
+    if(performance.now() - who.chatTime < 6000) drawChat(who);
+    ctx.restore();
+}
+
+// 채팅 말풍선 (복붙용)
+function drawChat(who){
+    const rows = wrapText(who.chat, 150);
+    let w = 0;
+    for(const row of rows) w = Math.max(w, ctx.measureText(row).width);
+    w += 24;
+    const h = rows.length * 20 + 12;
+    const x = Math.max(w / 2 + 4, Math.min(canvas.width - w / 2 - 4, who.x));
+    const bottom = groundY - 82;
+
+    ctx.fillStyle = "#fff3c4";
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, bottom - h, w, h, 14);
+    ctx.moveTo(who.x - 5, bottom - 1);
+    ctx.lineTo(who.x + 5, bottom - 1);
+    ctx.lineTo(who.x, bottom + 6);
+    ctx.fill();
+    ctx.fillStyle = "#3b4a6b";
+    for(let i = 0; i < rows.length; i++) ctx.fillText(rows[i], x, bottom - h + 16 + i * 20);
+}
+
+// ----- 서버와 주고받기 -----
+let lastSent = "";
+
+// 1초에 5번, 달라졌을 때만 내 위치 보내기
+setInterval(function(){
+    if(!room || !myName) return;
+    const data = { id: me.id, x: Math.round(me.x), dir: me.dir, pose: me.pose };
+    const text = JSON.stringify(data);
+    if(text === lastSent) return;
+    lastSent = text;
+    room.send({ type: "broadcast", event: "move", payload: data });
+}, 200);
+
+// 다른 사람이 움직였을 때
+function onMove(message){
+    const data = message.payload;
+    const who = others[data.id];
+    if(!who) return;
+    if(who.goal === null) who.x = data.x; // 처음 위치는 바로 이동
+    who.goal = data.x;
+    who.dir = data.dir < 0 ? -1 : 1;
+    who.pose = data.pose;
+}
+
+// 출석부가 바뀌었을 때: 새 사람 추가, 나간 사람 제거
+function syncPlayers(state){
+    for(const id in others){
+        if(!state[id]) delete others[id];
+    }
+    for(const id in state){
+        if(id === me.id || others[id]) continue;
+        const info = state[id][0];
+        others[id] = {
+            name: String(info.name).slice(0, 10),
+            colors: { ...me.colors, ...info.colors },
+            x: 600, goal: null, dir: 1, pose: "walk", step: 0, chat: "", chatTime: -9999
+        };
+    }
+    lastSent = ""; // 새로 온 사람에게 내 위치 다시 알려주기
+}
+
+// 채팅 보내기
+const chatForm = document.getElementById("chatForm");
+const chatInput = document.getElementById("chatInput");
+
+chatForm.addEventListener("submit", function(event){
+    event.preventDefault();
+    const text = chatInput.value.trim();
+    if(!text || !room) return;
+
+    me.chat = text;
+    me.chatTime = performance.now();
+    room.send({ type: "broadcast", event: "chat", payload: { id: me.id, text: text } });
+    chatInput.value = "";
+});
+
+// 채팅 받기
+function onChat(message){
+    const who = others[message.payload.id];
+    if(!who) return;
+    who.chat = String(message.payload.text).slice(0, 30); // 30자까지만
+    who.chatTime = performance.now();
+}

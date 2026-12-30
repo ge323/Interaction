@@ -1,21 +1,29 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ko">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>눈사람을 굴려보아요☃️❄️</title>
-    <link rel="stylesheet" href="./style.css">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+    <link rel="stylesheet" href="./style.css">
 </head>
 <body>
     <form id="nameForm">
+        <canvas id="paint" width="180" height="230"></canvas>
+        <p>색을 고르고 캐릭터를 눌러 칠해보세요</p>
+        <input id="paintColor" type="color" value="#ff8fab" aria-label="칠할 색">
         <input id="nameInput" maxlength="10" placeholder="닉네임" required>
         <button>입장</button>
     </form>
     <ul id="playerList"></ul>
-    <canvas id="snow" width="400px" height="400px"></canvas>
-    
+    <canvas id="snow" width="1200" height="600"></canvas>
+    <form id="chatForm">
+        <input id="chatInput" maxlength="30" placeholder="채팅 입력" autocomplete="off">
+        <button>보내기</button>
+    </form>
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="./player.js"></script>
     <script src="./snow.js"></script>
     <script src="./online.js"></script>
 </body>

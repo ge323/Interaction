@@ -32,10 +32,54 @@ body {
 
 #nameForm {
   position: fixed;
-  top: 40%;
+  top: 45%;
   left: 50%;
   transform: translate(-50%, -50%);
+  display: grid;
+  gap: 12px;
+  justify-items: center;
   padding: 24px;
   background: white;
   border-radius: 20px;
+  color: #3b4a6b;
+}
+
+#nameForm p {
+  margin: 0;
+}
+
+#paint {
+  background: #e8f0f8;
+  border-radius: 16px;
+  cursor: pointer;
+}
+
+#chatForm {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none; /* 입장하면 보이기 */
+  gap: 8px;
+}
+
+input,
+button {
+  font: inherit;
+  padding: 10px 14px;
+  border: 1px solid #b8cbe0;
+  border-radius: 12px;
+}
+
+button {
+  color: white;
+  background: #3f5185;
+  border: none;
+  cursor: pointer;
+}
+
+#paintColor {
+  width: 60px;
+  height: 40px;
+  padding: 4px;
 }

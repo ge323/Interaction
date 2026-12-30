@@ -692,6 +692,7 @@ nameForm.addEventListener("submit", function(event){
 
     localStorage.setItem("name", myName); // 브라우저에 저장
     nameForm.style.display = "none";      // 입력창 숨기기
+    chatForm.style.display = "flex";      // 채팅창 보이기
     joinRoom();                           // 거리에 입장 (online.js)
 });
 
@@ -701,6 +702,7 @@ function loop(){
     smoothSnow();
     updatePieces();
     draw();
+    drawPlayers();
     drawBubble();
     requestAnimationFrame(loop);
 }

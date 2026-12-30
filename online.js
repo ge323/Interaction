@@ -6,12 +6,14 @@ let room = null;
 
 // 거리에 입장하기
 function joinRoom(){
-    room = db.channel("snow-street");
-    room.on("presence", { event: "sync" }, showPlayers); // 출석부가 바뀌면
+    room = db.channel("snow-street", { config: { presence: { key: me.id } } });
+    room.on("presence", { event: "sync" }, showPlayers); // 출석부
+    room.on("broadcast", { event: "move" }, onMove);     // 움직임
+    room.on("broadcast", { event: "chat" }, onChat);     // 채팅
 
     room.subscribe(function(status){
         console.log("연결 상태:", status);
-        if(status === "SUBSCRIBED") room.track({ name: myName }); // 출석 체크
+        if(status === "SUBSCRIBED") room.track({ name: myName, colors: me.colors });
     });
 }
 
@@ -26,4 +28,5 @@ function showPlayers(){
         item.textContent = state[key][0].name;
         list.append(item);
     }
+    syncPlayers(state); // 캐릭터도 맞추기
 }
