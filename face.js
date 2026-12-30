@@ -43,7 +43,8 @@ function getMood(who){
     if(now - (who.happyTime || -9999) < 1800) return "laugh";  // 눈을 맞힘
     if(isAsleep(who)) return "sleep";
     if(now - who.chatTime < 1500) return "talk";
-    if(isCozy(who)) return "cozy";
+    if(isCozy(who) || hasCocoa(who)) return "cozy";            // 모닥불 앞이거나 코코아를 마시는 중
+    if(isWaving(who)) return "happy";
     if(who.pose === "push" || who.pose === "cling") return "focus";
     if(who.y < who.floor - 1) return "laugh";                  // 점프
     if(hasFriendNear(who)) return "happy";

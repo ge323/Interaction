@@ -75,7 +75,12 @@ function drawCharacter(c, who, x, y, scale){
             continue;
         }
         c.moveTo(1, -29);
-        if(pose === "push") c.lineTo(17, -31);
+        if(isWaving(who)){ // 손 흔들기: 팔꿈치는 그대로, 손만 좌우로
+            c.lineTo(20, -36);
+            c.lineTo(23 + Math.sin(performance.now() / 90) * 7, -57);
+        }
+        else if(who.roastStart || (hasCocoa(who) && !load)) c.lineTo(14, -31);        // 물건 들기
+        else if(pose === "push") c.lineTo(17, -31);
         else if(pose === "cling") c.lineTo(18, -45); // 매달리기
         else if(pose === "lift"){ c.lineTo(19, -43); c.lineTo(16, -67); } // 한 팔로 들기
         else c.lineTo(4 - swing * 0.8, -17);
@@ -114,6 +119,8 @@ function drawCharacter(c, who, x, y, scale){
         c.arc(18 + drop * 8, -56 - drop * 8, 2, 0, Math.PI * 2);
         c.fill();
     }
+
+    drawItem(c, who); // 마시멜로나 코코아 (action.js)
 
     if(isHit){ // 머리와 어깨에 쌓인 눈
         c.fillStyle = "#fff";
@@ -336,18 +343,29 @@ function drawPlayers(){
     moveBalls();
     moveFlying();
 
+    drawPenguin(); // 아기 펭귄 (penguin.js)
+
     me.load = getLoad(me.id);
     for(const id in others){
         others[id].load = getLoad(id);
         if(others[id].goal !== null && others[id].zone === me.zone) drawPlayer(others[id], others[id].name);
     }
     drawPlayer(me, myName);
+    drawHearts();    // 떠오르는 하트 (action.js)
+    drawHint();      // 안내 글 (action.js)
     drawZoneIntro();
 }
 
 function drawPlayer(who, name){
     who.mood = getMood(who);
-    drawCharacter(ctx, who, who.x, groundY + 6 + who.y, 1);
+    if(!isCozy(who)) who.roastStart = 0; // 모닥불을 떠나면 마시멜로 치우기
+    leaveFootprint(who); // 발자국 (nature.js)
+    leaveAngel(who);     // 눈 천사 자국 (nature.js)
+
+    const isLying = who.pose === "angel";
+    if(isLying) drawLying(who); // 눈밭에 누운 모습 (nature.js)
+    else drawCharacter(ctx, who, who.x, groundY + 6 + who.y, 1);
+    const baseY = who.y + (isLying ? 80 : 0); // 누우면 이름표도 아래로
 
     ctx.save();
     ctx.font = "15px Jua, sans-serif";
@@ -357,21 +375,21 @@ function drawPlayer(who, name){
     ctx.lineWidth = 4;
     ctx.strokeStyle = "#1b2a49"; // 하얀 눈사람 앞에서도 보이게 테두리
     ctx.fillStyle = "#fff";
-    ctx.strokeText(name, who.x, groundY - 83 + who.y); // 이름표는 머리 위에
-    ctx.fillText(name, who.x, groundY - 83 + who.y);
+    ctx.strokeText(name, who.x, groundY - 83 + baseY); // 이름표는 머리 위에
+    ctx.fillText(name, who.x, groundY - 83 + baseY);
 
     if(performance.now() - who.hitTime < 1000){ // 맞은 순간 표시
         ctx.fillStyle = "#ffd93d";
         ctx.font = "20px Jua, sans-serif";
-        ctx.strokeText("명중!", who.x, groundY - 105 + who.y);
-        ctx.fillText("명중!", who.x, groundY - 105 + who.y);
+        ctx.strokeText("명중!", who.x, groundY - 105 + baseY);
+        ctx.fillText("명중!", who.x, groundY - 105 + baseY);
         ctx.font = "15px Jua, sans-serif";
     }
     if(who.mood === "sleep"){ // 자는 동안 Zzz
         const rise = (performance.now() / 1800) % 1;
         ctx.globalAlpha = 1 - rise;
         ctx.fillStyle = "#cfe3ff";
-        ctx.fillText("Z", who.x + 20 + rise * 12, groundY - 62 + who.y - rise * 26);
+        ctx.fillText("Z", who.x + 20 + rise * 12, groundY - 62 + baseY - rise * 26);
         ctx.globalAlpha = 1;
     }
     if(performance.now() - who.chatTime < 6000) drawChat(who);
@@ -386,7 +404,7 @@ function drawChat(who){
     w += 24;
     const h = rows.length * 20 + 12;
     const x = Math.max(w / 2 + 4, Math.min(canvas.width - w / 2 - 4, who.x));
-    const bottom = groundY - 102 + who.y;
+    const bottom = groundY - 102 + who.y + (who.pose === "angel" ? 80 : 0);
 
     ctx.fillStyle = who.isMutter ? "#ffffff" : "#fff3c4"; // 혼잣말은 하얀 말풍선
     ctx.beginPath();
@@ -471,6 +489,8 @@ chatForm.addEventListener("submit", function(event){
     chatInput.value = "";
     if(!text || !room) return; // 빈칸에서 엔터를 누르면 채팅 끝내기
     setTimeout(function(){ chatInput.focus(); }, 0); // 바로 이어서 칠 수 있게
+
+    if(canWish()) sendAct({ type: "wish", text: text }); // 별똥별이 보일 땐 소원으로 (nature.js)
 
     me.chat = text;
     me.chatTime = performance.now();

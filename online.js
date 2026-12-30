@@ -16,6 +16,7 @@ function joinRoom(){
     room.on("broadcast", { event: "throw" }, onThrow);   // 던지기
     room.on("broadcast", { event: "hit" }, onHit);       // 맞음
     room.on("broadcast", { event: "smash" }, onSmash);   // 밀어서 부수기
+    room.on("broadcast", { event: "act" }, onAct);       // 인사, 하트 같은 행동
 
     room.subscribe(function(status){
         console.log("연결 상태:", status);

@@ -375,10 +375,13 @@ function draw(){
     ctx.clearRect(0, -skyTop, canvas.width, canvas.height);
 
     if(isArena()) drawArenaSky();
+    drawWishes();       // 별이 된 소원 (nature.js)
+    drawShootingStar(); // 별똥별 (nature.js)
 
     // 길
     ctx.fillStyle = "#dfe9f5";
     ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+    drawGroundMarks(); // 발자국과 눈 천사 (nature.js)
 
     // 눈송이
     ctx.fillStyle = "#fff";
@@ -591,6 +594,7 @@ canvas.addEventListener("mousedown", function(event){
     const my = toWorld(event).y;
     let touched = false;
 
+    if(myName && clickPenguin(mx, my)) return; // 펭귄 쓰다듬기 (penguin.js)
     if(myName && clickSign(mx, my)) return; // 팻말을 누르면 이동
     if(myName && clickBench(mx, my)) return; // 통나무를 누르면 앉기
     if(isArena()){
@@ -758,6 +762,8 @@ nameForm.addEventListener("submit", function(event){
     nameInput.blur();                     // 입력칸에서 빠져나와 키보드로 움직이기
     nameForm.style.display = "none";      // 입력창 숨기기
     chatForm.style.display = "flex";      // 채팅창 보이기
+    document.getElementById("actionBar").style.display = "flex"; // 행동 버튼 보이기
+    startAudio();                         // 소리 준비 (sound.js)
     joinRoom();                           // 거리에 입장 (online.js)
     zoneTime = performance.now();         // 동네 이름과 조작법 보여주기
 });

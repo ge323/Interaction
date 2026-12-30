@@ -63,6 +63,11 @@ body {
   gap: 8px;
 }
 
+/* 글을 쓰지 않을 때는 반투명하게 (뒤의 눈 천사가 보이도록) */
+#chatForm:not(:focus-within) {
+  opacity: 0.5;
+}
+
 input,
 button {
   font: inherit;
@@ -82,4 +87,24 @@ button {
   width: 60px;
   height: 40px;
   padding: 4px;
+}
+
+/* 오른쪽 위의 행동 버튼들 */
+#actionBar {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  display: none; /* 입장하면 보이기 */
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+#actionBar button {
+  padding: 8px 11px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+#actionBar button:hover {
+  background: rgba(255, 255, 255, 0.28);
 }

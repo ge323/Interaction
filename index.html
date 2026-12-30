@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>눈사람을 굴려보아요☃️❄️</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
-    <link rel="stylesheet" href="./style.css?v=12">
+    <link rel="stylesheet" href="./style.css?v=13">
 </head>
 <body>
     <form id="nameForm">
@@ -16,6 +16,15 @@
         <button>입장</button>
     </form>
     <ul id="playerList"></ul>
+    <!-- 행동 버튼: data-action의 숫자가 키보드 숫자와 같아요 (action.js) -->
+    <div id="actionBar">
+        <button type="button" data-action="1" title="손 흔들기" aria-label="손 흔들기">👋 1</button>
+        <button type="button" data-action="2" title="하트 보내기" aria-label="하트 보내기">❤️ 2</button>
+        <button type="button" data-action="3" title="눈 천사 만들기" aria-label="눈 천사 만들기">😇 3</button>
+        <button type="button" data-action="4" title="마시멜로 굽기" aria-label="마시멜로 굽기">🍡 4</button>
+        <button type="button" data-action="5" title="코코아 건네기" aria-label="코코아 건네기">☕ 5</button>
+        <button type="button" id="soundButton"></button>
+    </div>
     <canvas id="snow" width="1200" height="600"></canvas>
     <form id="chatForm">
         <input id="chatInput" maxlength="30" placeholder="채팅 입력" autocomplete="off">
@@ -23,16 +32,20 @@
     </form>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="./face.js?v=12"></script>
-    <script src="./player.js?v=12"></script>
-    <script src="./zone.js?v=12"></script>
-    <script src="./camp.js?v=12"></script>
-    <script src="./island.js?v=12"></script>
-    <script src="./climb.js?v=12"></script>
-    <script src="./share.js?v=12"></script>
-    <script src="./throw.js?v=12"></script>
-    <script src="./save.js?v=12"></script>
-    <script src="./snow.js?v=12"></script>
-    <script src="./online.js?v=12"></script>
+    <script src="./face.js?v=13"></script>
+    <script src="./action.js?v=13"></script>
+    <script src="./nature.js?v=13"></script>
+    <script src="./penguin.js?v=13"></script>
+    <script src="./sound.js?v=13"></script>
+    <script src="./player.js?v=13"></script>
+    <script src="./zone.js?v=13"></script>
+    <script src="./camp.js?v=13"></script>
+    <script src="./island.js?v=13"></script>
+    <script src="./climb.js?v=13"></script>
+    <script src="./share.js?v=13"></script>
+    <script src="./throw.js?v=13"></script>
+    <script src="./save.js?v=13"></script>
+    <script src="./snow.js?v=13"></script>
+    <script src="./online.js?v=13"></script>
 </body>
 </html>
