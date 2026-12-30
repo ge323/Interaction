@@ -15,7 +15,7 @@ const sleepLines = ["음냐...", "쿨...", "눈사람아 안녕..."];
 function isCozy(who){
     if(who.pose !== "sit" && who.pose !== "bench") return false;
     if(who.zone === "arena") return who.floor < -200 && Math.abs(who.x - 168) < 80;
-    return Math.abs(who.x - FIRE_X) < 130;
+    return Math.abs(who.x - FIRE_X) < 180;
 }
 
 // 모닥불 앞에서 40초 동안 말이 없으면 잠들기
@@ -61,6 +61,13 @@ function mutterLater(){
 
 function mutter(){
     if(!room || !isCozy(me) || performance.now() - me.chatTime < 7000) return;
+
+    // 옆 사람이 방금 말했으면 이번엔 쉬기 (말풍선이 너무 많아지지 않게)
+    const isBusy = Object.values(others).some(function(who){
+        return isCozy(who) && performance.now() - who.chatTime < 6000;
+    });
+    if(isBusy) return;
+
     let list = fireLines;
     const hasFriend = Object.values(others).some(function(who){
         return who.zone === me.zone && isCozy(who);

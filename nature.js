@@ -185,7 +185,7 @@ function drawShootingStar(){
     ctx.font = "18px Jua, sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = "#fff0b8";
-    ctx.fillText("별똥별이다! 지금 채팅하면 소원이 돼요", canvas.width / 2, 125);
+    ctx.fillText("별똥별이다! 지금 채팅하면 소원이 돼요", canvas.width / 2, 125 - skyTop); // skyTop을 빼면 창이 길어도 항상 위쪽
     ctx.restore();
 }
 

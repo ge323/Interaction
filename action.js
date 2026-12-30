@@ -207,8 +207,8 @@ function drawHint(){
     ctx.lineWidth = 5;
     ctx.strokeStyle = "#1b2a49";
     ctx.fillStyle = "#ffe9a8";
-    ctx.strokeText(hintText, canvas.width / 2, 150);
-    ctx.fillText(hintText, canvas.width / 2, 150);
+    ctx.strokeText(hintText, canvas.width / 2, 150 - skyTop);
+    ctx.fillText(hintText, canvas.width / 2, 150 - skyTop);
     ctx.restore();
 }
 

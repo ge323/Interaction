@@ -338,6 +338,7 @@ function getLoad(id){
 
 function drawPlayers(){
     if(!myName) return; // 입장 전에는 안 그리기
+    drawnBubbles.length = 0; // 매 화면마다 비우고 새로 기록하기
     moveMe();
     moveOthers();
     moveBalls();
@@ -392,29 +393,59 @@ function drawPlayer(who, name){
         ctx.fillText("Z", who.x + 20 + rise * 12, groundY - 62 + baseY - rise * 26);
         ctx.globalAlpha = 1;
     }
-    if(performance.now() - who.chatTime < 6000) drawChat(who);
+    if(performance.now() - who.chatTime < 6000) drawChat(who, name);
     ctx.restore();
 }
 
-// 채팅 말풍선 (복붙용)
-function drawChat(who){
-    const rows = wrapText(who.chat, 150);
+// ----- 채팅 말풍선 (복붙용) -----
+const drawnBubbles = []; // 이번 화면에 그린 말풍선들의 자리
+
+// 글자에 맞는 말풍선의 줄, 크기, 가로 위치 계산하기
+function measureBubble(text, whoX){
+    const rows = wrapText(text, 150);
     let w = 0;
     for(const row of rows) w = Math.max(w, ctx.measureText(row).width);
     w += 24;
     const h = rows.length * 20 + 12;
-    const x = Math.max(w / 2 + 4, Math.min(canvas.width - w / 2 - 4, who.x));
-    const bottom = groundY - 102 + who.y + (who.pose === "angel" ? 80 : 0);
+    const x = Math.max(w / 2 + 4, Math.min(canvas.width - w / 2 - 4, whoX));
+    return { rows: rows, w: w, h: h, x: x };
+}
+
+// 이 높이에 그리면 겹치는 말풍선 찾기
+function findOverlap(box, bottom){
+    return drawnBubbles.find(function(other){
+        const isOverX = Math.abs(box.x - other.x) < (box.w + other.w) / 2 + 4;
+        const isOverY = bottom > other.top - 4 && bottom - box.h < other.bottom + 4;
+        return isOverX && isOverY;
+    });
+}
+
+function drawChat(who, name){
+    let bottom = groundY - 102 + who.y + (who.pose === "angel" ? 80 : 0);
+    let box = measureBubble(who.chat, who.x);
+
+    // 옆 사람 말풍선과 겹치면 위로 올리고, 누가 한 말인지 이름을 붙이기
+    if(findOverlap(box, bottom)){
+        box = measureBubble(name + ": " + who.chat, who.x);
+        let other = findOverlap(box, bottom);
+        while(other){ // 빈 자리가 나올 때까지 한 칸씩 위로
+            bottom = other.top - 7;
+            other = findOverlap(box, bottom);
+        }
+    }
+    drawnBubbles.push({ x: box.x, w: box.w, top: bottom - box.h, bottom: bottom });
 
     ctx.fillStyle = who.isMutter ? "#ffffff" : "#fff3c4"; // 혼잣말은 하얀 말풍선
     ctx.beginPath();
-    ctx.roundRect(x - w / 2, bottom - h, w, h, 14);
+    ctx.roundRect(box.x - box.w / 2, bottom - box.h, box.w, box.h, 14);
     ctx.moveTo(who.x - 5, bottom - 1);
     ctx.lineTo(who.x + 5, bottom - 1);
     ctx.lineTo(who.x, bottom + 6);
     ctx.fill();
     ctx.fillStyle = "#3b4a6b";
-    for(let i = 0; i < rows.length; i++) ctx.fillText(rows[i], x, bottom - h + 16 + i * 20);
+    for(let i = 0; i < box.rows.length; i++){
+        ctx.fillText(box.rows[i], box.x, bottom - box.h + 16 + i * 20);
+    }
 }
 
 // ----- 서버와 주고받기 -----

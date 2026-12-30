@@ -770,12 +770,31 @@ nameForm.addEventListener("submit", function(event){
 
 // 계산하고 그리기 반복
 function loop(){
-    update();
-    smoothSnow();
-    updatePieces();
-    draw();
-    drawPlayers();
-    drawBubble();
-    requestAnimationFrame(loop);
+    requestAnimationFrame(loop); // 다음 화면을 먼저 예약해서, 중간에 오류가 나도 멈추지 않게
+    try{
+        update();
+        smoothSnow();
+        updatePieces();
+        draw();
+        drawPlayers();
+        drawBubble();
+    }catch(error){
+        showError(error);
+    }
 }
+
+// 오류가 나면 화면에 알려주기 (같은 오류가 1초에 60번 쌓이지 않게 한 번만)
+let hasError = false;
+
+function showError(error){
+    if(hasError) return;
+    hasError = true;
+    console.error(error); // 개발자용: 어느 파일 몇 번째 줄인지 Console에 나와요
+
+    const box = document.createElement("div");
+    box.id = "errorBox";
+    box.textContent = "일부 파일을 불러오지 못했어요. Ctrl + F5로 새로고침해 주세요. (" + error.message + ")";
+    document.body.append(box);
+}
+
 loop();

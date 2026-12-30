@@ -1,16 +1,28 @@
 // ===== 모닥불과 앉기 =====
-const FIRE_X = 135;                 // 마을 모닥불의 위치
-const seats = [48, 78, 192, 222];   // 통나무 의자의 자리 (한 개에 두 명)
+const FIRE_X = 150;     // 마을 모닥불의 위치
+const logs = [62, 238]; // 통나무 의자의 가운데 위치
+const seats = [];       // 앉을 수 있는 자리들
+
+// 통나무 하나에 세 자리씩 만들기 (왼쪽, 가운데, 오른쪽)
+// 통나무를 더 놓고 싶으면 위의 logs에 숫자만 더하면 돼요
+for(const log of logs) seats.push(log - 30, log, log + 30);
+
+// 누가 앉아 있는 자리인가? (그 사람의 id를 돌려주고, 비어 있으면 null)
+// 화면 속 위치(x)는 천천히 따라가니까, 서버가 알려준 위치(goal)로 확인해요
+function isTaken(seat){
+    for(const id in others){
+        const who = others[id];
+        if(who.zone === me.zone && who.pose === "bench" && Math.abs(who.goal - seat) < 12) return id;
+    }
+    return null;
+}
 
 // 비어 있는 가장 가까운 자리 찾기
 function findSeat(x){
     if(isArena()) return null;
     let best = null;
     for(const seat of seats){
-        const isTaken = Object.values(others).some(function(who){
-            return who.zone === me.zone && who.pose === "bench" && Math.abs(who.x - seat) < 12;
-        });
-        if(isTaken || Math.abs(seat - x) > 40) continue;
+        if(isTaken(seat) || Math.abs(seat - x) > 75) continue;
         if(best === null || Math.abs(seat - x) < Math.abs(best - x)) best = seat;
     }
     return best;
@@ -20,11 +32,13 @@ function sitDown(){
     if(held || clingBall || me.y !== me.floor) return; // 공중이거나 바쁘면 못 앉기
     const seat = findSeat(me.x);
     me.pose = seat === null ? "sit" : "bench"; // 의자가 가까우면 의자에, 아니면 바닥에
+    if(seat === null && isTaken(me.x)) me.x = 315; // 의자가 꽉 찼으면 옆 바닥에 앉기
     if(seat !== null){
         me.x = seat;
         me.dir = seat < FIRE_X ? 1 : -1; // 모닥불 쪽 보기
     }
     if(isArena() && me.floor < -200 && Math.abs(me.x - 168) < 60) me.dir = me.x < 168 ? 1 : -1; // 섬의 모닥불 보기
+    if(!isArena() && Math.abs(me.x - FIRE_X) < 180) me.dir = me.x < FIRE_X ? 1 : -1; // 바닥에 앉아도 불 보기
     me.sitting = true;
     me.step = 0;
 }
@@ -40,13 +54,20 @@ function staySitting(){
     const isHit = performance.now() - me.hitTime < 200;
     applyGravity(me);
     if(isMoving || isHit || held || me.y !== me.floor) standUp();
+
+    // 둘이 동시에 같은 자리에 앉았으면, 번호가 뒤인 사람이 옆으로 옮기기
+    const rival = me.sitting && me.pose === "bench" ? isTaken(me.x) : null;
+    if(rival && rival < me.id){
+        standUp();
+        sitDown(); // 빈자리가 있으면 의자에, 없으면 바닥에
+    }
     return me.sitting;
 }
 
 // 통나무를 누르면 가서 앉기. 다른 곳을 누르면 일어나기
 function clickBench(mx, my){
     const isLog = !isArena() && my > groundY - 60 && my < groundY + 8
-        && (Math.abs(mx - 63) < 38 || Math.abs(mx - 207) < 38);
+        && logs.some(function(log){ return Math.abs(mx - log) < 52; });
     const onBall = balls.some(function(ball){ // 의자 앞에 눈덩이가 있으면 눈덩이 먼저
         return isVisible(ball) && Math.hypot(mx - ball.x, my - ball.y) <= ball.radius;
     });
@@ -55,7 +76,10 @@ function clickBench(mx, my){
         return false;
     }
     const seat = findSeat(mx);
-    if(seat === null) return false;
+    if(seat === null){
+        showHint("자리가 다 찼어요. C를 누르면 바닥에 앉을 수 있어요");
+        return true;
+    }
     me.x = seat;
     sitDown();
     return true;
@@ -67,9 +91,8 @@ function drawCamp(){
         drawFire(168, groundY - 220, 0.8); // 왼쪽 섬 꼭대기
         return;
     }
-    for(let i = 45; i < 225; i++) snowHeight[i] *= 0.9; // 따뜻해서 눈이 녹아요
-    drawLog(63);
-    drawLog(207);
+    for(let i = 10; i < 290; i++) snowHeight[i] *= 0.9; // 따뜻해서 눈이 녹아요
+    for(const log of logs) drawLog(log);
     drawFire(FIRE_X, groundY + 4, 1);
 }
 
@@ -78,20 +101,20 @@ function drawLog(x){
     ctx.translate(x, groundY + 4);
     ctx.fillStyle = "#7d5a3c";
     ctx.beginPath();
-    ctx.roundRect(-34, -18, 68, 18, 9);
+    ctx.roundRect(-50, -18, 100, 18, 9);
     ctx.fill();
     ctx.fillStyle = "#94704d";
     ctx.beginPath();
-    ctx.roundRect(-32, -17, 60, 6, 3);
+    ctx.roundRect(-48, -17, 92, 6, 3);
     ctx.fill();
     ctx.fillStyle = "#d9b98c"; // 잘린 면
     ctx.beginPath();
-    ctx.ellipse(28, -9, 6, 9, 0, 0, Math.PI * 2);
+    ctx.ellipse(44, -9, 6, 9, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = "#a9835a";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.ellipse(28, -9, 3, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(44, -9, 3, 5, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
 }

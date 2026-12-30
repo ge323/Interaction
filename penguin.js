@@ -36,7 +36,7 @@ setInterval(function(){
         const side = friend.x > canvas.width - 80 ? -1 : 1;     // 벽 쪽이면 반대편에 앉기
         next = { goal: friend.x + side * 32, mode: isAsleep(friend) ? "sleep" : "sit" };
     }else if(Math.random() < 0.5){
-        next = { goal: 280 + Math.random() * 760, mode: "walk" }; // 산책
+        next = { goal: 320 + Math.random() * 720, mode: "walk" }; // 산책
     }else{
         return; // 가끔은 그냥 서 있기
     }
@@ -72,6 +72,7 @@ function setPenguinGoal(data){
 function clickPenguin(mx, my){
     if(isArena() || held) return false;
     if(Math.abs(mx - penguin.x) > 20 || my < groundY - 40 || my > groundY + 10) return false;
+    if(my > groundY - 18 && penguin.x < 290) return false; // 의자와 겹치는 아래쪽은 의자에 양보
 
     // 눈덩이와 겹쳐 있으면 눈덩이를 먼저 집게 하기
     const onBall = balls.some(function(ball){

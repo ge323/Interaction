@@ -130,14 +130,14 @@ function drawZoneIntro(){
         ctx.fillStyle = "#fff";
         ctx.font = "34px Jua, sans-serif";
         const title = isArena() ? "얼음섬 결투장" : "눈사람 마을";
-        ctx.strokeText(title, canvas.width / 2, 60);
-        ctx.fillText(title, canvas.width / 2, 60);
+        ctx.strokeText(title, canvas.width / 2, 60 - skyTop);
+        ctx.fillText(title, canvas.width / 2, 60 - skyTop);
         const help = !isArena()
             ? "바닥 눈을 굴려 눈사람 만들기   스페이스 점프   C 앉기   숫자 1~5 행동   M 소리"
             : "← → 이동   스페이스 점프·오르기   ↓ 내려가기   내 캐릭터를 누르고 휘둘러 던지기   바닥 눈은 굴리기   C 앉기";
         ctx.font = "17px Jua, sans-serif";
-        ctx.strokeText(help, canvas.width / 2, 92);
-        ctx.fillText(help, canvas.width / 2, 92);
+        ctx.strokeText(help, canvas.width / 2, 92 - skyTop);
+        ctx.fillText(help, canvas.width / 2, 92 - skyTop);
     }
     ctx.restore();
 }
