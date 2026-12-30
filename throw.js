@@ -131,7 +131,7 @@ function checkHit(ball){
 
     for(const id in others){
         if(others[id].goal === null || others[id].zone !== me.zone || !isTouchingPlayer(ball, others[id])) continue;
-        const data = { ball: ball.id, who: id, dir: fly.vx < 0 ? -1 : 1 };
+        const data = { ball: ball.id, who: id, dir: fly.vx < 0 ? -1 : 1, by: me.id };
         room.send({ type: "broadcast", event: "hit", payload: data });
         removeSaved([ball.id]);
         showHit(data);
@@ -153,6 +153,9 @@ function checkHit(ball){
 function showHit(data){
     const ball = findBall(data.ball);
     if(ball) breakOne(ball, -data.dir);
+
+    const thrower = data.by === me.id ? me : others[data.by];
+    if(thrower) thrower.happyTime = performance.now(); // 맞힌 사람은 신나게 웃기
 
     const who = data.who === me.id ? me : others[data.who];
     if(!who) return;

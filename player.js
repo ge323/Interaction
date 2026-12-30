@@ -3,7 +3,7 @@ const me = {
     id: Math.random().toString(36).slice(2), // 나를 구별하는 번호
     colors: { hat: "#e85d5d", face: "#ffe0c7", scarf: "#ffd166", coat: "#4d8fd6", boots: "#5b4636" },
     x: 600, dir: 1, pose: "walk", step: 0,
-    chat: "", chatTime: -9999,
+    chat: "", chatTime: -9999, seed: Math.random(),
     ballX: 600,
     zone: "village", // 지금 있는 동네
     floor: 0, side: -1, // 밟고 있는 바닥의 높이, 매달린 쪽
@@ -89,25 +89,7 @@ function drawCharacter(c, who, x, y, scale){
     c.arc(0, -50, 14, 0, Math.PI * 2);
     c.fill();
     const isHit = performance.now() - who.hitTime < 2000;
-    c.fillStyle = "#2b2b2b";
-    if(isHit || isHeavy){ // 맞거나 무거우면 질끈 감은 눈
-        c.strokeStyle = "#2b2b2b";
-        c.lineWidth = 1.5;
-        c.beginPath();
-        c.moveTo(2, -51); c.lineTo(5, -49); c.lineTo(2, -47);
-        c.moveTo(12, -51); c.lineTo(9, -49); c.lineTo(12, -47);
-        c.stroke();
-    }else{
-        c.beginPath();
-        c.arc(4, -49, 1.7, 0, Math.PI * 2);
-        c.arc(10, -49, 1.7, 0, Math.PI * 2);
-        c.fill();
-    }
-    c.fillStyle = "rgba(255, 120, 120, 0.45)";
-    c.beginPath();
-    c.arc(1, -44, 2.6, 0, Math.PI * 2);
-    c.arc(12, -44, 2, 0, Math.PI * 2);
-    c.fill();
+    drawFace(c, isHit || isHeavy ? "squeeze" : who.mood || "smile", who.seed); // 표정 (face.js)
 
     // 목도리
     c.fillStyle = col.scarf;
@@ -364,6 +346,7 @@ function drawPlayers(){
 }
 
 function drawPlayer(who, name){
+    who.mood = getMood(who);
     drawCharacter(ctx, who, who.x, groundY + 6 + who.y, 1);
 
     ctx.save();
@@ -384,6 +367,13 @@ function drawPlayer(who, name){
         ctx.fillText("명중!", who.x, groundY - 105 + who.y);
         ctx.font = "15px Jua, sans-serif";
     }
+    if(who.mood === "sleep"){ // 자는 동안 Zzz
+        const rise = (performance.now() / 1800) % 1;
+        ctx.globalAlpha = 1 - rise;
+        ctx.fillStyle = "#cfe3ff";
+        ctx.fillText("Z", who.x + 20 + rise * 12, groundY - 62 + who.y - rise * 26);
+        ctx.globalAlpha = 1;
+    }
     if(performance.now() - who.chatTime < 6000) drawChat(who);
     ctx.restore();
 }
@@ -398,7 +388,7 @@ function drawChat(who){
     const x = Math.max(w / 2 + 4, Math.min(canvas.width - w / 2 - 4, who.x));
     const bottom = groundY - 102 + who.y;
 
-    ctx.fillStyle = "#fff3c4";
+    ctx.fillStyle = who.isMutter ? "#ffffff" : "#fff3c4"; // 혼잣말은 하얀 말풍선
     ctx.beginPath();
     ctx.roundRect(x - w / 2, bottom - h, w, h, 14);
     ctx.moveTo(who.x - 5, bottom - 1);
@@ -463,7 +453,7 @@ function syncPlayers(state){
         others[id] = {
             name: String(info.name).slice(0, 10),
             colors: { ...me.colors, ...info.colors },
-            x: 600, goal: null, dir: 1, pose: "walk", step: 0, chat: "", chatTime: -9999,
+            x: 600, goal: null, dir: 1, pose: "walk", step: 0, chat: "", chatTime: -9999, seed: Math.random(),
             zone: "village", floor: 0, y: 0, vy: 0, jumps: 0, hitTime: -9999, knock: 0
         };
     }
@@ -484,6 +474,8 @@ chatForm.addEventListener("submit", function(event){
 
     me.chat = text;
     me.chatTime = performance.now();
+    me.talkTime = me.chatTime;
+    me.isMutter = false;
     room.send({ type: "broadcast", event: "chat", payload: { id: me.id, text: text } });
 });
 
@@ -493,4 +485,6 @@ function onChat(message){
     if(!who) return;
     who.chat = String(message.payload.text).slice(0, 30); // 30자까지만
     who.chatTime = performance.now();
+    who.isMutter = Boolean(message.payload.mutter);
+    if(!who.isMutter) who.talkTime = who.chatTime;
 }
