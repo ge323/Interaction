@@ -669,14 +669,8 @@ canvas.addEventListener("mousemove", function(event){
         while(Math.abs(mx - nextX) >= 1 && !findHit(nextX + dir, held.y)){
             nextX += dir;
         }
-        // 굴러가다가 세게 부딪히면 부서지기
-        const hit = findHit(nextX + dir, held.y);
-        if(hit && nextX !== held.x && speed > 0.7){
-            held.x = nextX;
-            sendBreak(held, hit); // 다른 사람에게도 알리기
-            breakAll(held, hit);
-            return;
-        }
+        // 잡고 굴리는 눈은 부딪혀도 부서지지 않고 옆에서 멈춰요
+        // (부수려면 들어서 던지거나, 점프해서 부딪히기)
         const start = Math.max(0, Math.floor(Math.min(held.x, nextX)));
         const end = Math.min(canvas.width - 1, Math.floor(Math.max(held.x, nextX)));
     
